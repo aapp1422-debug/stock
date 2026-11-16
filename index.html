@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบบริหารคลังยาและเวชภัณฑ์ รพ.สต.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--g:#1f5c2e;--g2:#2e7d32;--gl:#eef7f0;--side:#1e293b;--ink:#0f172a;--mut:#64748b;--line:#dbe7df}
+*{box-sizing:border-box}
+svg.lucide{display:inline-block;vertical-align:-3px}
+body{margin:0;font-family:'IBM Plex Sans Thai',sans-serif;color:var(--ink);background:#f8faf9;font-size:14px}
+.mono{font-family:'IBM Plex Mono',monospace}
+#app{display:flex;min-height:100vh}
+#side{width:250px;background:var(--side);color:#e2e8f0;flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;transition:width .2s}
+#side.col{width:64px}
+#side .brand{padding:16px 16px 10px;font-weight:700;font-size:15px;line-height:1.3;color:#fff;display:flex;gap:10px;align-items:center}
+#side.col .lbl{display:none}
+#side nav{flex:1;overflow-y:auto;padding:6px 10px}
+.nv{display:flex;align-items:center;gap:12px;padding:11px 14px;margin:3px 0;border-radius:12px;cursor:pointer;color:#e2e8f0;font-weight:500;white-space:nowrap}
+.nv:hover{background:#334155}
+.nv.on{background:#fff;color:var(--ink);box-shadow:inset 4px 0 0 #2563eb}
+.nv svg{width:19px;height:19px;flex-shrink:0}
+#side .foot{padding:12px;border-top:1px solid #334155;text-align:center;color:#cbd5e1;cursor:pointer;font-size:13px}
+#main{flex:1;min-width:0;padding:22px 26px 60px}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:14px;margin-bottom:18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h1{margin:0;font-size:22px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ph p{margin:4px 0 0;color:var(--mut);font-size:12.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:default}
+.kpi.click{cursor:pointer}.kpi.sel{border-color:#60a5fa;box-shadow:0 0 0 2px #bfdbfe;background:#eff6ff}
+.kpi .t{font-size:12.5px;color:#334155;font-weight:600}.kpi .v{font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:600;margin-top:6px}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:12px;padding:9px 16px;font-weight:600;font-size:13.5px;border:1px solid transparent;cursor:pointer;background:var(--g);color:#fff;white-space:nowrap;font-family:inherit}
+.btn:hover{filter:brightness(1.1)}.btn svg{width:16px;height:16px}
+.btn-o{background:#fff;color:var(--g);border-color:var(--g)}
+.btn-b{background:#2563eb}.btn-r{background:#dc2626}.btn-y{background:#f59e0b}.btn-t{background:#059669}
+.btn-gh{background:#fff;color:#334155;border-color:#cbd5e1}
+.btn-s{padding:6px 11px;font-size:12.5px;border-radius:10px}
+.ib{width:32px;height:32px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#334155}
+.ib:hover{background:#f1f5f9}.ib svg{width:15px;height:15px}.ib.r{color:#dc2626}
+.inp{width:100%;border:1px solid #cbd5e1;border-radius:11px;padding:9px 12px;font-size:14px;font-family:inherit;background:#fff;outline:none}
+.inp:focus{border-color:var(--g2);box-shadow:0 0 0 3px #dcfce7}
+.inp-s{padding:6px 9px;font-size:13px;border-radius:9px}
+label.l{display:block;font-size:12.5px;font-weight:600;color:#334155;margin:0 0 5px}
+.tw{border:1px solid var(--line);border-radius:14px;overflow:auto}
+table.tbl{width:100%;border-collapse:collapse}
+.tbl th{background:var(--gl);text-align:left;font-size:12.5px;font-weight:600;color:#1e293b;padding:11px 12px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px 12px;border-bottom:1px solid #eef2f0;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:#fafdfb}
+.tbl-sm th,.tbl-sm td{padding:6px 7px;font-size:13px}
+.tbl td.mono{white-space:nowrap}
+.r{text-align:right}.c{text-align:center}
+.bd{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.bd-g{background:#dcfce7;color:#166534}.bd-y{background:#fef3c7;color:#92400e}.bd-r{background:#fee2e2;color:#991b1b}.bd-b{background:#dbeafe;color:#1e40af}.bd-s{background:#f1f5f9;color:#475569}.bd-o{background:#ffedd5;color:#9a3412}.bd-p{background:#ede9fe;color:#5b21b6}
+.code{font-family:'IBM Plex Mono',monospace;font-size:12px;background:#eff6ff;color:#1d4ed8;padding:3px 8px;border-radius:7px;font-weight:600}
+.empty{text-align:center;color:var(--mut);padding:46px 10px}
+.empty svg{width:40px;height:40px;color:#94a3b8}
+.seg{display:inline-flex;background:#f1f5f9;border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:7px 13px;border-radius:9px;font-family:inherit;font-weight:600;font-size:13px;color:#334155;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.seg button.on{background:#fff;box-shadow:0 1px 3px #0002;color:var(--ink)}
+.seg button svg{width:15px;height:15px}
+.chip{border:0;background:#f1f5f9;padding:5px 12px;border-radius:999px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;color:#334155}
+.chip.on{background:#2563eb;color:#fff}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:14px 16px;color:#78350f;font-size:13px}
+.demo{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:12px;padding:9px 14px;font-size:13px;margin-bottom:14px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+/* modal */
+#mRoot{position:fixed;inset:0;background:#0f172a80;display:none;align-items:flex-start;justify-content:center;z-index:50;overflow-y:auto;padding:30px 12px}
+#mRoot.on{display:flex}
+.mbox{background:#fff;border-radius:18px;width:100%;max-width:560px;box-shadow:0 20px 50px #0004}
+.mbox.w{max-width:1100px}.mbox.m{max-width:820px}
+.mhd{padding:16px 20px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.mbd{padding:18px 20px;max-height:none}
+.mft{padding:14px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+#toast{position:fixed;right:18px;bottom:18px;z-index:80;display:flex;flex-direction:column;gap:8px}
+.tst{background:#14532d;color:#fff;padding:11px 16px;border-radius:12px;box-shadow:0 8px 20px #0003;font-weight:500;max-width:420px}
+.tst.err{background:#b91c1c}
+#busy{position:fixed;inset:0;background:#fff8;z-index:90;display:none;align-items:center;justify-content:center;font-weight:600}
+#busy.on{display:flex}
+.spin{width:34px;height:34px;border:4px solid #bbf7d0;border-top-color:var(--g);border-radius:50%;animation:sp 1s linear infinite;margin-right:12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.drop{border:2px dashed #cbd5e1;border-radius:14px;padding:26px;text-align:center;cursor:pointer;color:#475569}
+.drop:hover{border-color:var(--g2);background:#f0fdf4}
+.typ{border:1px solid #cbd5e1;border-radius:14px;padding:16px 10px;text-align:center;cursor:pointer;font-weight:600;font-size:13px;background:#fff}
+.typ.on{background:var(--g);color:#fff;border-color:var(--g)}
+.dlist{max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px}
+.dlist label{display:flex;gap:8px;padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:13px;cursor:pointer;align-items:center}
+/* paper (report preview & print) */
+.paperwrap{background:#e5e9ec;border-radius:16px;padding:20px;overflow:auto;background-image:radial-gradient(#cfd6db 1px,transparent 1px);background-size:14px 14px}
+.paper{background:#fff;max-width:1100px;margin:0 auto;padding:28px 34px;box-shadow:0 2px 10px #0002;font-family:'Sarabun',sans-serif;font-size:14px;color:#000}
+.paper h2{text-align:center;font-size:18px;margin:0 0 4px}
+.paper .sub{text-align:center;margin:0 0 10px}
+.paper .hdr{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 20px;margin-bottom:8px;font-size:13.5px}
+.paper table{width:100%;border-collapse:collapse;margin-bottom:10px}
+.paper th,.paper td{border:1px solid #000;padding:4px 5px;font-size:12.5px}
+.paper th{background:#f3f4f6;text-align:center}
+.paper .pb{page-break-after:always;break-after:page;margin-bottom:26px}
+.paper .pb:last-child{page-break-after:auto;break-after:auto}
+.sig{display:grid;grid-template-columns:repeat(2,1fr);gap:30px 40px;margin-top:30px;text-align:center;font-size:13.5px}
+#printArea{display:none}
+@media print{
+  #app,#mRoot,#toast,#busy{display:none!important}
+  #printArea{display:block}
+  #printArea .paper{box-shadow:none;padding:0;max-width:none}
+  body{background:#fff}
+}
+@media (max-width:860px){#side{position:fixed;z-index:40;left:0;transform:translateX(-100%)}#side.mob{transform:none}#main{padding:14px}#mbtn{display:inline-flex!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><i data-lucide="pill"></i><span class="lbl">คลังยาและเวชภัณฑ์<br><span style="font-weight:400;font-size:12px;color:#94a3b8" id="orgLbl"></span></span></div>
+    <nav id="nav"></nav>
+    <div class="foot" onclick="toggleSide()"><span id="colTxt">‹ ย่อแถบเมนู</span></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<button id="mbtn" class="btn" style="display:none;position:fixed;left:10px;bottom:10px;z-index:45" onclick="document.getElementById('side').classList.toggle('mob')"><i data-lucide="menu"></i></button>
+<div id="mRoot"><div class="mbox" id="mBox"><div class="mhd"><span id="mTitle"></span><button class="ib" onclick="closeModal()"><i data-lucide="x"></i></button></div><div class="mbd" id="mBody"></div><div class="mft" id="mFoot"></div></div></div>
+<div id="toast"></div>
+<div id="busy"><div class="spin"></div><span>กำลังทำงาน...</span></div>
+<div id="printArea"></div>
+
+<script>
+/* =========================================================
+   ระบบบริหารคลังยาและเวชภัณฑ์ รพ.สต. — Frontend
+   - ถ้ายังไม่ตั้งค่า URL ของ Apps Script จะทำงานใน "โหมดทดลอง" (เก็บข้อมูลในเบราว์เซอร์)
+   ========================================================= */
+const CATS=['ยา','เวชภัณฑ์มิใช่ยา','วัสดุวิทยาศาสตร์การแพทย์','วัสดุทันตกรรม'];
+const ZONES=['คลังยาควบคุม','คลังทั่วไป','ห้องวัคซีน','ห้องจ่ายยา','อื่นๆ'];
+const TEMPS=['อุณหภูมิห้อง','2-8 °C','20-25 °C','ไม่เกิน 30 °C'];
+const TX={OPENING:['ยอดยกมา','bd-p'],RECEIVE:['รับเข้า','bd-g'],ISSUE:['จ่าย/เบิก','bd-b'],RETURN:['รับคืน','bd-y'],ADJUST:['ปรับปรุงยอด','bd-o']};
+const PO_ST={WAITING:['รอยาเข้า','bd-o'],PARTIAL:['รับเข้าบางส่วน','bd-b'],RECEIVED:['รับของแล้ว','bd-g'],CANCELLED:['ยกเลิก','bd-r']};
+const RQ_ST={PENDING:['รออนุมัติ/จัดส่ง','bd-o'],SHIPPED:['จัดส่งแล้ว (รอรับ)','bd-b'],RECEIVED:['รับเข้าสำเร็จ','bd-g'],CANCELLED:['ยกเลิกแล้ว','bd-r']};
+const PAGES=[
+ ['dashboard','แดชบอร์ด','layout-dashboard'],['reports','พิมพ์รายงาน','file-text'],['po','ใบสั่งซื้อ (PO)','clipboard-list'],
+ ['reqs','ใบเบิก','list'],['opening','ยอดยกมา','book-open'],['stock','สต็อคคลังกลาง','package'],['locations','สถานที่เก็บยา','map-pin'],
+ ['iot','อุณหภูมิและความชื้น (IoT)','thermometer'],['depts','หน่วยงานที่เบิก','grid-3x3'],['drugs','นำเข้ายาและเวชภัณฑ์','database'],
+ ['units','จัดการหน่วยนับ','ruler'],['settings','ตั้งค่าระบบ','settings']];
+const TABLES=['Drugs','Units','Locations','Depts','Lots','Txns','POs','Reqs','Openings','Audit','Sensors','Settings'];
+
+/* ---------- utils ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=Number(String(v??'').replace(/,/g,''));return isFinite(n)?n:0};
+const fmt=(n,d)=>num(n).toLocaleString('th-TH',d==null?{maximumFractionDigits:2}:{minimumFractionDigits:d,maximumFractionDigits:d});
+const baht=n=>'฿'+fmt(n,2);
+const uid=p=>p+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,6).toUpperCase();
+const z2=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate());
+const today=()=>iso(new Date());
+const nowTs=()=>{const d=new Date();return iso(d)+'T'+z2(d.getHours())+':'+z2(d.getMinutes())+':'+z2(d.getSeconds())};
+const TH_M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const TH_MF=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+function thd(s,full){if(!s)return '-';const p=String(s).slice(0,10).split('-').map(Number);if(!p[0]||!p[1])return esc(s);return p[2]+' '+(full?TH_MF:TH_M)[p[1]-1]+' '+(p[0]+543)}
+function addDays(s,n){const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return iso(d)}
+function daysTo(s){if(!s)return 99999;return Math.round((new Date(String(s).slice(0,10)+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5)}
+function fyOf(s){const [y,m]=String(s).split('-').map(Number);return m>=10?y+544:y+543}
+function fyRange(fy){return[(fy-544)+'-10-01',(fy-543)+'-09-30']}
+function parseDateAny(v){
+  if(v==null||v==='')return '';
+  if(v instanceof Date&&!isNaN(v)){let y=v.getFullYear();if(y>2400)y-=543;return y+'-'+z2(v.getMonth()+1)+'-'+z2(v.getDate())}
+  if(typeof v==='number'){const d=new Date(Math.round((v-25569)*864e5));return parseDateAny(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))}
+  const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m){let y=+m[1];if(y>2400)y-=543;return y+'-'+z2(m[2])+'-'+z2(m[3])}
+  m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if(m){let y=+m[3];if(y<100)y+=y>60?2500:2000;if(y>2400)y-=543;return y+'-'+z2(m[2])+'-'+z2(m[1])}
+  return s;
+}
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const bd=(arr)=>arr?`<span class="bd ${arr[1]}">${arr[0]}</span>`:'';
+const ic=(n,s)=>`<i data-lucide="${n}"${s?` style="width:${s}px;height:${s}px"`:''}></i>`;
+
+/* ---------- config / API ---------- */
+let CFG=JSON.parse(store.get('rx_cfg')||'{}');
+const saveCfg=()=>store.set('rx_cfg',JSON.stringify(CFG));
+const isDemo=()=>!CFG.api;
+const API={
+  async call(action,p={}){
+    if(isDemo())return Mock.call(action,p);
+    const r=await fetch(CFG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,key:CFG.key||'',...p})});
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'เกิดข้อผิดพลาด');return j.data;
+  }
+};
+function applyOps(db,ops){
+  for(const o of ops){
+    const T=db[o.t]||(db[o.t]=[]);
+    if(o.op==='insert'){if(T.some(x=>x.id===o.row.id))throw new Error('id ซ้ำ');T.push(JSON.parse(JSON.stringify(o.row)))}
+    else if(o.op==='update'){const r=T.find(x=>x.id===o.row.id);if(!r)throw new Error('ไม่พบรายการ '+o.row.id);Object.assign(r,JSON.parse(JSON.stringify(o.row)))}
+    else if(o.op==='inc'){const r=T.find(x=>x.id===o.id);if(!r)throw new Error('ไม่พบรายการ '+o.id);const v=num(r[o.f])+num(o.by);if(v<-1e-9)throw new Error('ยอดคงเหลือไม่พอ');r[o.f]=Math.round(v*1e4)/1e4}
+    else if(o.op==='delete'){const i=T.findIndex(x=>x.id===o.id);if(i>=0)T.splice(i,1)}
+  }
+}
+const Mock={
+  K:'rx_demo_db',mem:null,
+  load(){if(this.mem)return this.mem;try{const s=localStorage.getItem(this.K);if(s)return this.mem=JSON.parse(s)}catch(e){}return null},
+  save(db){this.mem=db;store.set(this.K,JSON.stringify(db))},
+  async call(action,p){
+    let db=this.load();if(!db){db=seedDemo(true);this.save(db)}
+    await new Promise(r=>setTimeout(r,60));
+    if(action==='ping')return 'pong';
+    if(action==='bootstrap')return JSON.parse(JSON.stringify(db));
+    if(action==='commit'){const c=JSON.parse(JSON.stringify(db));applyOps(c,p.ops);this.save(c);return{saved:p.ops.length}}
+    if(action==='readings')return demoReadings(p.sensor_id,p.from,p.to);
+    throw new Error('unknown');
+  }
+};
+
+/* ---------- state ---------- */
+let DB={};const M={};
+const fy0=fyOf(today());
+const UI={page:store.get('rx_page')||'dashboard',
+ po:{f:'ALL',q:''},rq:{tab:'list',f:'ALL',k:'ALL',q:''},ob:{fy:fy0,q:''},
+ st:{tab:'cur',q:'',sort:'upd',exp:'all',loc:'all',page:1,lq:'',lt:'ALL',lpage:1},
+ loc:{zone:'all',q:'',page:1,size:10},dp:{q:''},dr:{type:'DRUG',preview:null,q:'',tab:'DRUG',page:1},un:{},
+ iot:{tab:'dash',sensor:'',from:addDays(today(),-7),to:today(),data:null,dkey:''},
+ rep:{tab:'card',from:fyRange(fy0)[0],to:today(),sel:[],dq:'',gov:'องค์การบริหารส่วนจังหวัด',store:'คลังยา',pg:'1',req:''}};
+function normalize(d){const o={};TABLES.forEach(t=>o[t]=Array.isArray(d[t])?d[t]:[]);o.Reqs.forEach(r=>{if(!Array.isArray(r.items))r.items=[]});o.POs.forEach(r=>{if(!Array.isArray(r.items))r.items=[]});o.Openings.forEach(r=>{if(!Array.isArray(r.items))r.items=[]});return o}
+function idx(){
+  M.drug={};DB.Drugs.forEach(d=>M.drug[d.id]=d);
+  M.stock={};M.value={};DB.Lots.forEach(l=>{M.stock[l.drug_id]=(M.stock[l.drug_id]||0)+num(l.qty);M.value[l.drug_id]=(M.value[l.drug_id]||0)+num(l.qty)*num(l.cost)});
+  M.loc={};DB.Locations.forEach(l=>M.loc[l.code]=l);
+  M.set={};DB.Settings.forEach(s=>M.set[s.id]=s.value);
+}
+const dname=id=>(M.drug[id]||{}).name||id;
+const dunit=id=>(M.drug[id]||{}).unit||'';
+const stockDrugs=()=>DB.Drugs.filter(d=>d.type!=='PROCED'&&d.active!=='0');
+function drugStatus(d){const s=M.stock[d.id]||0;if(s<=0)return['หมดสต็อก','bd-r'];if(num(d.min_stock)>0&&s<=num(d.min_stock))return['ต่ำกว่าเกณฑ์','bd-y'];return['ปกติ','bd-g']}
+function expBadge(exp){const d=daysTo(exp);if(!exp)return '<span class="bd bd-s">-</span>';if(d<0)return`<span class="bd bd-r">หมดอายุแล้ว</span>`;if(d<=30)return`<span class="bd bd-r">${d} วัน</span>`;if(d<=90)return`<span class="bd bd-o">${d} วัน</span>`;if(d<=180)return`<span class="bd bd-b">${d} วัน</span>`;return`<span class="bd bd-g">${Math.floor(d/30)} เดือน</span>`}
+function bucketOf(exp){const d=daysTo(exp);return d<0?'x':d<=30?'30':d<=90?'90':d<=180?'180':'safe'}
+function lotsFEFO(drug_id){return DB.Lots.filter(l=>l.drug_id===drug_id&&num(l.qty)>0&&daysTo(l.exp)>=0).sort((a,b)=>String(a.exp||'9').localeCompare(String(b.exp||'9')))}
+const availOf=id=>lotsFEFO(id).reduce((s,l)=>s+num(l.qty),0);
+function allocate(drug_id,qty){let need=num(qty);const out=[];for(const l of lotsFEFO(drug_id)){if(need<=0)break;const q=Math.min(need,num(l.qty));out.push({lot_id:l.id,lot_no:l.lot_no,exp:l.exp,qty:q,cost:num(l.cost)});need-=q}return{alloc:out,short:Math.max(0,need)}}
+function nextNo(prefix,table,field,date){const fy=fyOf(date||today());const p=prefix+fy+'-';let mx=0;DB[table].forEach(r=>{const s=String(r[field]||'');if(s.startsWith(p))mx=Math.max(mx,num(s.slice(p.length)))});return p+String(mx+1).padStart(4,'0')}
+const user=()=>CFG.user||'เจ้าหน้าที่';
+
+/* ---------- batch builders (หัวใจของการเคลื่อนไหวสต็อก) ---------- */
+function Batch(){return{ops:[],newLots:[]}}
+function txnRow(a){return{id:uid('T'),date:a.date||today(),type:a.type,doc_no:a.doc_no||'',drug_id:a.drug_id,lot_id:a.lot_id||'',lot_no:a.lot_no||'',exp:a.exp||'',qty_in:num(a.qty_in),qty_out:num(a.qty_out),cost:num(a.cost),dept:a.dept||'',user:user(),note:a.note||'',ts:nowTs()}}
+function bIn(B,a){
+  const q=num(a.qty);if(!q)return null;const lotNo=String(a.lot_no||'-').trim()||'-';const exp=a.exp||'';
+  const match=l=>l.drug_id===a.drug_id&&String(l.lot_no)===lotNo&&String(l.exp)===exp;
+  let lot=B.newLots.find(match);
+  if(lot){lot.qty=num(lot.qty)+q}
+  else{lot=DB.Lots.find(match);
+    if(lot){B.ops.push({t:'Lots',op:'inc',id:lot.id,f:'qty',by:q});if(a.location&&a.location!==lot.location)B.ops.push({t:'Lots',op:'update',row:{id:lot.id,location:a.location}})}
+    else{lot={id:uid('L'),drug_id:a.drug_id,lot_no:lotNo,exp,qty:q,cost:num(a.cost),location:a.location||(M.drug[a.drug_id]||{}).location||'',recv_date:a.date||today(),src:a.type};B.newLots.push(lot);B.ops.push({t:'Lots',op:'insert',row:lot})}}
+  B.ops.push({t:'Txns',op:'insert',row:txnRow({...a,lot_id:lot.id,lot_no:lotNo,exp,qty_in:q,cost:num(a.cost)||num(lot.cost)})});
+  return lot.id;
+}
+function bOut(B,a){ // a: lot_id, qty (บวก=จ่ายออก, ลบ=ย้อนรายการ)
+  const q=num(a.qty);if(!q)return;const lot=DB.Lots.find(l=>l.id===a.lot_id)||B.newLots.find(l=>l.id===a.lot_id);if(!lot)throw new Error('ไม่พบล็อต');
+  B.ops.push({t:'Lots',op:'inc',id:lot.id,f:'qty',by:-q});
+  B.ops.push({t:'Txns',op:'insert',row:txnRow({...a,drug_id:lot.drug_id,lot_id:lot.id,lot_no:lot.lot_no,exp:lot.exp,qty_out:q,cost:lot.cost})});
+}
+function bAudit(B,action,ref,detail){B.ops.push({t:'Audit',op:'insert',row:{id:uid('A'),ts:nowTs(),user:user(),action,ref,detail}})}
+
+/* ---------- ui helpers ---------- */
+function toast(m,t){const e=document.createElement('div');e.className='tst'+(t==='err'?' err':'');e.textContent=m;$('#toast').appendChild(e);setTimeout(()=>e.remove(),t==='err'?6000:2800)}
+function busy(on){$('#busy').classList.toggle('on',!!on)}
+let MS=null,M_OK=null;
+function openModal(o){MS=o.state||{};M_OK=o.ok||null;const b=$('#mBox');b.className='mbox'+(o.size==='w'?' w':o.size==='m'?' m':'');$('#mTitle').innerHTML=o.title;$('#mBody').innerHTML=o.body||'';
+  $('#mFoot').innerHTML=(o.noOk?'':`<button class="btn btn-gh" onclick="closeModal()">ยกเลิก</button><button class="btn ${o.danger?'btn-r':''}" id="mOk" onclick="modalOk()">${o.okText||'บันทึก'}</button>`)+(o.noOk?`<button class="btn btn-gh" onclick="closeModal()">ปิด</button>`:'')+(o.extraFoot||'');
+  $('#mRoot').classList.add('on');if(MS.draw)MS.draw();icons()}
+async function modalOk(){if(!M_OK)return closeModal();const r=await M_OK();if(r!==false)closeModal()}
+function closeModal(){$('#mRoot').classList.remove('on');MS=null;M_OK=null}
+function mBody(h){$('#mBody').innerHTML=h;icons()}
+function icons(){try{window.lucide&&lucide.createIcons()}catch(e){}}
+async function commit(ops,msg){if(!ops.length)return true;busy(true);try{await API.call('commit',{ops});applyOps(DB,ops);toast(msg||'บันทึกเรียบร้อย');render();return true}catch(e){toast(e.message,'err');return false}finally{busy(false)}}
+function confirmBox(title,msg,fn,okText='ยืนยัน',danger=true){openModal({title,body:`<p style="margin:0">${msg}</p>`,okText,danger,ok:fn})}
+function promptBox(title,label,fn,val=''){openModal({title,body:`<label class="l">${label}</label><input class="inp" id="pIn" value="${esc(val)}">`,ok:()=>fn($('#pIn').value.trim())});setTimeout(()=>$('#pIn')&&$('#pIn').focus(),50)}
+function pager(total,page,size,fnName){const pages=Math.max(1,Math.ceil(total/size));if(pages<=1)return '';const b=(p,l,dis)=>`<button class="ib" ${dis?'disabled style="opacity:.4"':''} onclick="${fnName}(${p})">${l}</button>`;
+  return `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#475569;font-size:13px"><span>หน้า ${page} / ${pages} (ทั้งหมด ${total} รายการ)</span><div style="display:flex;gap:6px">${b(1,'«',page<=1)}${b(page-1,'‹',page<=1)}<span class="ib" style="background:var(--g);color:#fff;border:0">${page}</span>${b(page+1,'›',page>=pages)}${b(pages,'»',page>=pages)}</div></div>`}
+const drugLabel=d=>d?`${d.code} · ${d.name}${d.unit?' ('+d.unit+')':''}`:'';
+function drugFromLabel(v){const d=DB.Drugs.find(x=>drugLabel(x)===v)||DB.Drugs.find(x=>x.code===v.trim()||x.name===v.trim());return d?d.id:''}
+function drugDatalist(all){return `<datalist id="dl-drugs">${(all?DB.Drugs:stockDrugs()).map(d=>`<option value="${esc(drugLabel(d))}">`).join('')}</datalist>`}
+function locOptions(sel){return `<option value="">- ไม่ระบุ -</option>`+DB.Locations.map(l=>`<option value="${esc(l.code)}" ${l.code===sel?'selected':''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}
+function rowSet(i,k,v){MS.rows[i][k]=v;if(MS.upd)MS.upd()}
+/* rows editor ใน modal */
+function rowsEditor(cols){
+  const cell=(c,r,i)=>{const v=r[c.k]??'';const w=c.w?`style="min-width:${c.w}px"`:'';
+    if(c.type==='drug')return `<input class="inp inp-s" ${w} list="dl-drugs" value="${esc(drugLabel(M.drug[r.drug_id]))}" placeholder="พิมพ์รหัส/ชื่อยา" onchange="MS.rows[${i}].drug_id=drugFromLabel(this.value);MS.onDrug&&MS.onDrug(${i});MS.draw()">`;
+    if(c.type==='num')return `<input class="inp inp-s r" ${w} type="number" step="any" min="0" value="${esc(v)}" onchange="rowSet(${i},'${c.k}',this.value)">`;
+    if(c.type==='date')return `<input class="inp inp-s" ${w} type="date" value="${esc(v)}" onchange="rowSet(${i},'${c.k}',this.value)">`;
+    if(c.type==='loc')return `<select class="inp inp-s" ${w} onchange="rowSet(${i},'${c.k}',this.value)">${locOptions(v)}</select>`;
+    if(c.type==='info')return `<span style="font-size:12.5px;color:#475569">${c.fn(r,i)}</span>`;
+    return `<input class="inp inp-s" ${w} value="${esc(v)}" onchange="rowSet(${i},'${c.k}',this.value)">`};
+  return `<div class="tw"><table class="tbl tbl-sm"><thead><tr><th>#</th>${cols.map(c=>`<th>${c.label}</th>`).join('')}<th></th></tr></thead><tbody>
+  ${MS.rows.map((r,i)=>`<tr><td>${i+1}</td>${cols.map(c=>`<td>${cell(c,r,i)}</td>`).join('')}<td>${MS.fixed?'':`<button class="ib r" onclick="MS.rows.splice(${i},1);MS.draw()">${ic('x')}</button>`}</td></tr>`).join('')||`<tr><td colspan="${cols.length+2}" class="c" style="color:#94a3b8">ยังไม่มีรายการ</td></tr>`}
+  </tbody></table></div>${MS.fixed?'':`<button class="btn btn-o btn-s" style="margin-top:10px" onclick="MS.rows.push({});MS.draw()">${ic('plus')} เพิ่มแถว</button>`}`;
+}
+
+/* ---------- layout ---------- */
+function toggleSide(){UI.collapsed=!UI.collapsed;$('#side').classList.toggle('col',UI.collapsed);$('#colTxt').textContent=UI.collapsed?'›':'‹ ย่อแถบเมนู'}
+function go(p){UI.page=p;store.set('rx_page',p);$('#side').classList.remove('mob');render();window.scrollTo(0,0)}
+function navHTML(){return PAGES.map(([id,l,i])=>`<div class="nv ${UI.page===id?'on':''}" onclick="go('${id}')" title="${l}">${ic(i)}<span class="lbl">${l}</span></div>`).join('')}
+function head(icon,title,sub,right=''){return `${isDemo()?`<div class="demo"><span>${ic('flask-conical',16)} <b>โหมดทดลอง</b> — ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น เชื่อมต่อ Google Sheets ได้ที่เมนู "ตั้งค่าระบบ"</span><button class="btn btn-b btn-s" onclick="go('settings')">ไปตั้งค่า</button></div>`:''}
+<div class="ph"><div><h1>${ic(icon,22)} ${title}</h1><p>${sub}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${right}</div></div>`}
+function emptyBox(icon,t,s=''){return `<div class="empty">${ic(icon)}<div style="font-weight:600;color:#14532d;margin-top:8px">${t}</div><div style="font-size:12.5px">${s}</div></div>`}
+let chartObj=null;
+function render(){
+  idx();$('#nav').innerHTML=navHTML();$('#orgLbl').textContent=M.set.org_name||'';
+  const f=VIEWS[UI.page]||VIEWS.dashboard;$('#main').innerHTML=f();icons();
+  if(UI.page==='iot')iotAfter();
+}
+function rr(){const a=document.activeElement;const id=a&&a.id;let pos=null;try{pos=a.selectionStart}catch(e){}render();if(id){const e=document.getElementById(id);if(e){e.focus();try{if(pos!=null)e.setSelectionRange(pos,pos)}catch(_){}}}}
+async function reload(){busy(true);try{DB=normalize(await API.call('bootstrap'));render();toast('โหลดข้อมูลล่าสุดแล้ว')}catch(e){toast(e.message,'err')}finally{busy(false)}}
+
+/* =========================================================
+   VIEWS
+   ========================================================= */
+const VIEWS={};
+
+/* ---------- แดชบอร์ด ---------- */
+VIEWS.dashboard=()=>{
+  const drugs=stockDrugs();const val=DB.Lots.reduce((s,l)=>s+num(l.qty)*num(l.cost),0);
+  const low=drugs.filter(d=>drugStatus(d)[0]!=='ปกติ');
+  const poW=DB.POs.filter(p=>p.status==='WAITING'||p.status==='PARTIAL');const rqP=DB.Reqs.filter(r=>r.status==='PENDING');
+  const near=DB.Lots.filter(l=>num(l.qty)>0&&daysTo(l.exp)<=90).sort((a,b)=>String(a.exp).localeCompare(String(b.exp)));
+  const k=(t,v,i,c,s,pg)=>`<div class="kpi click" onclick="go('${pg}')"><div style="display:flex;justify-content:space-between"><div class="t">${t}</div><span style="background:${c};border-radius:12px;padding:8px;display:flex">${ic(i,18)}</span></div><div class="v">${v}</div><div style="font-size:12px;color:#64748b;margin-top:6px;border-top:1px solid #f1f5f9;padding-top:6px">${s}</div></div>`;
+  const sens=DB.Sensors.filter(s=>s.active!=='0');
+  return head('layout-dashboard','แดชบอร์ดคลังยาใหญ่ (Central Warehouse)','ภาพรวมการสั่งซื้อ การจัดส่ง และจำนวนยาคงเหลือคลังหลัก',`<button class="btn btn-o" onclick="reload()">${ic('refresh-cw')} รีเฟรช</button>`)+
+  `<div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+   ${k('รายการยาทั้งหมด',fmt(drugs.length),'link','#dbeafe','ชนิดยาในคลังใหญ่','stock')}
+   ${k('มูลค่าคงคลังรวม',baht(val),'circle-dollar-sign','#dcfce7','มูลค่าราคาทุนคงคลังทั้งหมด','stock')}
+   ${k('สต็อกต่ำกว่าเกณฑ์',fmt(low.length),'trending-down','#fee2e2','รายการยาที่ต้องจัดซื้อเพิ่ม','stock')}
+   ${k('ใบสั่งซื้อรอดำเนินการ',fmt(poW.length),'truck','#e0f2fe','ใบสั่งซื้อรอยาเข้าคลัง','po')}
+   ${k('ใบเบิกยารออนุมัติ',fmt(rqP.length),'file-input','#fef3c7','คลังย่อยส่งคำขอเบิกเข้ามา','reqs')}
+  </div>
+  <div class="grid gap-4 mt-4" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr))">
+   <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>${ic('list-checks',16)} ใบเบิกยาจากคลังย่อยล่าสุด</b><a style="color:#2563eb;cursor:pointer;font-weight:600;font-size:13px" onclick="go('reqs')">ดูทั้งหมด →</a></div>
+    ${DB.Reqs.length?`<table class="tbl tbl-sm"><tbody>${DB.Reqs.slice().sort((a,b)=>String(b.date+b.req_no).localeCompare(a.date+a.req_no)).slice(0,6).map(r=>`<tr><td><b class="mono">${esc(r.req_no)}</b><div style="font-size:12px;color:#64748b">${esc(r.dept)}</div></td><td>${thd(r.date)}</td><td class="r">${bd(RQ_ST[r.status])}</td></tr>`).join('')}</tbody></table>`:emptyBox('inbox','ไม่พบรายการขอเบิกยา')}</div>
+   <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>${ic('clipboard-list',16)} ใบสั่งซื้อยา (PO) ล่าสุด</b><a style="color:#2563eb;cursor:pointer;font-weight:600;font-size:13px" onclick="go('po')">ดูทั้งหมด →</a></div>
+    ${DB.POs.length?`<table class="tbl tbl-sm"><tbody>${DB.POs.slice().sort((a,b)=>String(b.date+b.po_no).localeCompare(a.date+a.po_no)).slice(0,6).map(p=>`<tr><td><b class="mono">${esc(p.po_no)}</b><div style="font-size:12px;color:#64748b">${esc(p.supplier)}</div></td><td class="r mono">${baht(p.total)}</td><td class="r">${bd(PO_ST[p.status])}</td></tr>`).join('')}</tbody></table>`:emptyBox('inbox','ไม่พบรายการสั่งซื้อยา')}</div>
+   <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>${ic('alarm-clock',16)} ยาหมดอายุ/ใกล้หมดอายุ (≤ 90 วัน)</b><a style="color:#2563eb;cursor:pointer;font-weight:600;font-size:13px" onclick="UI.st.exp='90d';go('stock')">ดูทั้งหมด →</a></div>
+    ${near.length?`<table class="tbl tbl-sm"><tbody>${near.slice(0,7).map(l=>`<tr><td>${esc(dname(l.drug_id))}<div style="font-size:12px;color:#64748b">ล็อต ${esc(l.lot_no)} · ${thd(l.exp)}</div></td><td class="r mono">${fmt(l.qty)} ${esc(dunit(l.drug_id))}</td><td class="r">${expBadge(l.exp)}</td></tr>`).join('')}</tbody></table>`:emptyBox('shield-check','ไม่มียาใกล้หมดอายุ')}</div>
+   <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>${ic('thermometer',16)} อุณหภูมิตู้ยา/ตู้เย็นวัคซีน (ค่าล่าสุด)</b><a style="color:#2563eb;cursor:pointer;font-weight:600;font-size:13px" onclick="go('iot')">ดูทั้งหมด →</a></div>
+    ${sens.length?`<table class="tbl tbl-sm"><tbody>${sens.map(s=>`<tr><td>${esc(s.name)}<div style="font-size:12px;color:#64748b">${s.last_ts?thd(s.last_ts)+' '+String(s.last_ts).slice(11,16)+' น.':'ยังไม่มีข้อมูล'}</div></td><td class="r mono">${s.last_t!==''&&s.last_t!=null?fmt(s.last_t,1)+' °C':'-'}</td><td class="r">${sensorBadge(s)}</td></tr>`).join('')}</tbody></table>`:emptyBox('cpu','ยังไม่ได้ลงทะเบียนอุปกรณ์')}</div>
+  </div>`;
+};
+
+/* ---------- หน่วยนับ ---------- */
+VIEWS.units=()=>{
+  const used=n=>DB.Drugs.filter(d=>d.unit===n).length;
+  return head('list','จัดการข้อมูลหน่วยนับเวชภัณฑ์ (UoM)','เพิ่ม ลบ แก้ไข รายการหน่วยนับของยาที่จะใช้ในการจ่ายและเบิกจ่าย')+
+  `<div class="grid gap-5" style="grid-template-columns:minmax(260px,330px) 1fr">
+   <div class="card" style="align-self:start"><b>เพิ่มหน่วยนับใหม่</b><div style="margin-top:14px"><label class="l">ชื่อหน่วยนับ</label><input class="inp" id="unitNew" placeholder="เช่น เม็ด, ขวด, หลอด..." onkeydown="if(event.key==='Enter')addUnit()"></div>
+   <button class="btn" style="width:100%;justify-content:center;margin-top:14px" onclick="addUnit()">${ic('plus')} เพิ่มหน่วยนับ</button></div>
+   <div class="card"><b>รายการหน่วยนับในระบบ (${DB.Units.length})</b><div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th class="c" style="width:60px">#</th><th>หน่วยนับ</th><th class="c">ใช้กับยา</th><th class="c" style="width:120px">การจัดการ</th></tr></thead><tbody>
+   ${DB.Units.slice().sort((a,b)=>a.name.localeCompare(b.name,'th')).map((u,i)=>`<tr><td class="c">${i+1}</td><td><b>${esc(u.name)}</b></td><td class="c">${used(u.name)||'-'}</td><td class="c"><button class="ib" onclick="editUnit('${u.id}')">${ic('pencil')}</button> <button class="ib r" onclick="delUnit('${u.id}')">${ic('trash-2')}</button></td></tr>`).join('')||`<tr><td colspan="4">${emptyBox('ruler','ยังไม่มีหน่วยนับ')}</td></tr>`}
+   </tbody></table></div></div></div>`;
+};
+function addUnit(){const v=$('#unitNew').value.trim();if(!v)return toast('กรุณากรอกชื่อหน่วยนับ','err');if(DB.Units.some(u=>u.name===v))return toast('มีหน่วยนับนี้แล้ว','err');commit([{t:'Units',op:'insert',row:{id:uid('U'),name:v}}],'เพิ่มหน่วยนับแล้ว')}
+function editUnit(id){const u=DB.Units.find(x=>x.id===id);promptBox('แก้ไขหน่วยนับ','ชื่อหน่วยนับ',v=>{if(!v)return false;const ops=[{t:'Units',op:'update',row:{id,name:v}}];DB.Drugs.filter(d=>d.unit===u.name).forEach(d=>ops.push({t:'Drugs',op:'update',row:{id:d.id,unit:v}}));return commit(ops)},u.name)}
+function delUnit(id){const u=DB.Units.find(x=>x.id===id);if(DB.Drugs.some(d=>d.unit===u.name))return toast('ลบไม่ได้: มียาที่ใช้หน่วยนับนี้อยู่','err');confirmBox('ลบหน่วยนับ',`ต้องการลบหน่วยนับ "<b>${esc(u.name)}</b>" ?`,()=>commit([{t:'Units',op:'delete',id}],'ลบแล้ว'),'ลบ')}
+
+/* ---------- หน่วยงานที่เบิก ---------- */
+VIEWS.depts=()=>{
+  const q=UI.dp.q.toLowerCase();const rows=DB.Depts.filter(d=>!q||d.name.toLowerCase().includes(q));
+  return head('building-2','จัดการข้อมูลหน่วยงานที่เบิก','บริหารจัดการรายชื่อหน่วยงานสำหรับระบบเบิกยาและเวชภัณฑ์',`<button class="btn" onclick="deptForm()">${ic('plus')} เพิ่มหน่วยงาน</button>`)+
+  `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px"><span>${ic('info',15)} หน่วยงานทั้งหมด: <b>${DB.Depts.length}</b> รายการ</span><input class="inp" id="dpq" style="max-width:300px" placeholder="ค้นหาตามชื่อหน่วยงาน..." value="${esc(UI.dp.q)}" oninput="UI.dp.q=this.value;rr()"></div>
+  <div class="tw" style="background:#fff"><table class="tbl"><thead><tr><th style="width:80px">ลำดับ</th><th>ชื่อหน่วยงาน</th><th>วันที่บันทึก</th><th class="c">ใบเบิก</th><th class="c" style="width:120px">จัดการ</th></tr></thead><tbody>
+  ${rows.map((d,i)=>`<tr><td>${i+1}</td><td><b>${esc(d.name)}</b></td><td>${thd(d.created)}</td><td class="c">${DB.Reqs.filter(r=>r.dept===d.name).length}</td><td class="c"><button class="ib" onclick="deptForm('${d.id}')">${ic('pencil')}</button> <button class="ib r" onclick="delDept('${d.id}')">${ic('trash-2')}</button></td></tr>`).join('')||`<tr><td colspan="5">${emptyBox('inbox','ไม่พบข้อมูลหน่วยงาน','กรุณากดปุ่มเพิ่มหน่วยงานเพื่อระบุรายการใหม่')}</td></tr>`}
+  </tbody></table></div>`;
+};
+function deptForm(id){const d=id?DB.Depts.find(x=>x.id===id):null;promptBox(d?'แก้ไขหน่วยงาน':'เพิ่มหน่วยงาน','ชื่อหน่วยงาน (เช่น ห้องจ่ายยา รพ.สต., ห้องทันตกรรม)',v=>{if(!v){toast('กรุณากรอกชื่อ','err');return false}if(DB.Depts.some(x=>x.name===v&&x.id!==id)){toast('ชื่อซ้ำ','err');return false}
+  if(d){const ops=[{t:'Depts',op:'update',row:{id,name:v}}];DB.Reqs.filter(r=>r.dept===d.name).forEach(r=>ops.push({t:'Reqs',op:'update',row:{id:r.id,dept:v}}));return commit(ops)}
+  return commit([{t:'Depts',op:'insert',row:{id:uid('D'),name:v,created:today()}}],'เพิ่มหน่วยงานแล้ว')},d?d.name:'')}
+function delDept(id){const d=DB.Depts.find(x=>x.id===id);if(DB.Reqs.some(r=>r.dept===d.name))return toast('ลบไม่ได้: มีใบเบิกของหน่วยงานนี้อยู่','err');confirmBox('ลบหน่วยงาน',`ลบ "<b>${esc(d.name)}</b>" ?`,()=>commit([{t:'Depts',op:'delete',id}],'ลบแล้ว'),'ลบ')}
+
+/* ---------- สถานที่เก็บยา ---------- */
+VIEWS.locations=()=>{
+  const S=UI.loc,q=S.q.toLowerCase();
+  const rows=DB.Locations.filter(l=>(S.zone==='all'||l.zone===S.zone)&&(!q||[l.code,l.name,l.position,l.desc].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.code.localeCompare(b.code));
+  const pg=rows.slice((S.page-1)*S.size,S.page*S.size);
+  const zones=[...new Set([...ZONES,...DB.Locations.map(l=>l.zone).filter(Boolean)])];
+  return head('archive','จัดการสถานที่จัดเก็บยาและเวชภัณฑ์ (Storage Locations)','กำหนดตู้ยา ชั้นวาง และโซนควบคุมอุณหภูมิ เพื่อจัดระเบียบตู้ยาในการตัดและรับเข้าสินค้า',`<button class="btn" onclick="locForm()">${ic('plus')} เพิ่มสถานที่จัดเก็บ</button>`)+
+  `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px"><span>${ic('info',15)} ตำแหน่งที่บันทึกไว้ทั้งหมด: <b>${DB.Locations.length}</b> รายการ</span>
+   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">โซน:</b><select class="inp" style="width:160px" onchange="UI.loc.zone=this.value;UI.loc.page=1;render()"><option value="all">ทุกโซน</option>${zones.map(z=>`<option ${S.zone===z?'selected':''}>${esc(z)}</option>`).join('')}</select>
+   <input class="inp" id="locq" style="width:260px" placeholder="ค้นหาตามรหัส, ชื่อสถานที่, ชั้น, ตู้..." value="${esc(S.q)}" oninput="UI.loc.q=this.value;UI.loc.page=1;rr()"></div></div>
+  <div class="card" style="padding:0"><div style="overflow:auto"><table class="tbl"><thead><tr><th>รหัสระบุ (CODE)</th><th>ชื่อสถานที่ / ตู้เก็บยา</th><th>ตำแหน่งพิกัดตู้</th><th>โซนบริการคลัง</th><th>การควบคุมอุณหภูมิ</th><th>คำอธิบายรายละเอียด</th><th class="c">ล็อตที่เก็บ</th><th class="c">จัดการ</th></tr></thead><tbody>
+  ${pg.map(l=>`<tr><td><span class="code">${esc(l.code)}</span></td><td><b>${esc(l.name)}</b></td><td>${ic('map-pin',13)} ${esc(l.position)}</td><td>${esc(l.zone)}</td><td style="color:#166534;font-weight:600">${ic('thermometer',13)} ${esc(l.temp)}</td><td style="color:#475569;font-size:13px">${esc(l.desc)}</td><td class="c">${DB.Lots.filter(x=>x.location===l.code&&num(x.qty)>0).length}</td><td class="c" style="white-space:nowrap"><button class="ib" onclick="locForm('${l.id}')">${ic('pencil')}</button> <button class="ib r" onclick="delLoc('${l.id}')">${ic('trash-2')}</button></td></tr>`).join('')||`<tr><td colspan="8">${emptyBox('map-pin','ยังไม่มีสถานที่เก็บ')}</td></tr>`}
+  </tbody></table></div><div style="padding:0 16px 14px">${pager(rows.length,S.page,S.size,'locPage')}</div></div>`;
+};
+function locPage(p){UI.loc.page=p;render()}
+function locForm(id){
+  const l=id?DB.Locations.find(x=>x.id===id):{code:'LOC'+String(DB.Locations.reduce((m,x)=>Math.max(m,num(String(x.code).replace(/\D/g,''))),0)+1).padStart(4,'0'),zone:'คลังทั่วไป',temp:'อุณหภูมิห้อง'};
+  const f=(k,lb,ph='')=>`<div><label class="l">${lb}</label><input class="inp" id="lf_${k}" value="${esc(l[k]||'')}" placeholder="${ph}"></div>`;
+  openModal({title:id?'แก้ไขสถานที่จัดเก็บ':'เพิ่มสถานที่จัดเก็บ',size:'m',body:`<div class="grid gap-3" style="grid-template-columns:1fr 1fr">${f('code','รหัสระบุ (CODE)')}${f('name','ชื่อสถานที่ / ตู้เก็บยา','ตู้เก็บยาหลัก A ชั้นที่ 1')}${f('position','ตำแหน่งพิกัดตู้','ชั้น 1 / ตู้ A / ชั้นวาง 1')}
+   <div><label class="l">โซนบริการคลัง</label><input class="inp" id="lf_zone" list="dlz" value="${esc(l.zone||'')}"><datalist id="dlz">${ZONES.map(z=>`<option value="${z}">`).join('')}</datalist></div>
+   <div><label class="l">การควบคุมอุณหภูมิ</label><input class="inp" id="lf_temp" list="dlt" value="${esc(l.temp||'')}"><datalist id="dlt">${TEMPS.map(z=>`<option value="${z}">`).join('')}</datalist></div>
+   ${f('desc','คำอธิบายรายละเอียด','ใช้เก็บกลุ่มยา...')}</div>`,
+   ok:()=>{const r={id:id||uid('LC')};['code','name','position','zone','temp','desc'].forEach(k=>r[k]=$('#lf_'+k).value.trim());if(!r.code||!r.name){toast('กรุณากรอกรหัสและชื่อ','err');return false}
+     if(DB.Locations.some(x=>x.code===r.code&&x.id!==r.id)){toast('รหัสซ้ำ','err');return false}
+     const ops=[{t:'Locations',op:id?'update':'insert',row:r}];
+     if(id&&l.code!==r.code){DB.Lots.filter(x=>x.location===l.code).forEach(x=>ops.push({t:'Lots',op:'update',row:{id:x.id,location:r.code}}));DB.Drugs.filter(x=>x.location===l.code).forEach(x=>ops.push({t:'Drugs',op:'update',row:{id:x.id,location:r.code}}))}
+     return commit(ops)}});
+}
+function delLoc(id){const l=DB.Locations.find(x=>x.id===id);if(DB.Lots.some(x=>x.location===l.code&&num(x.qty)>0))return toast('ลบไม่ได้: ยังมียาคงเหลือเก็บอยู่ที่นี่','err');confirmBox('ลบสถานที่เก็บ',`ลบ "<b>${esc(l.name)}</b>" ?`,()=>commit([{t:'Locations',op:'delete',id}],'ลบแล้ว'),'ลบ')}
+
+/* ---------- นำเข้ายาและเวชภัณฑ์ (ทะเบียนรายชื่อ) ---------- */
+const TPL={
+  DRUG:['รหัสยา','รหัส TMT','ชื่อยา/เวชภัณฑ์','ชื่อสามัญ/ความแรง','หมวด','หน่วยนับ','ราคาต่อหน่วย','จุดสั่งซื้อขั้นต่ำ','สต็อกสูงสุด','รหัสที่เก็บ','หมายเหตุ'],
+  PROCED:['รหัสบริการ','ชื่อบริการ/หัตถการ','รหัส ICD-9/หมวด','หน่วยนับ','ราคา','หมายเหตุ']};
+VIEWS.drugs=()=>{
+  const S=UI.dr;const pv=S.preview;const q=S.q.toLowerCase();
+  const list=DB.Drugs.filter(d=>(S.tab==='PROCED'?d.type==='PROCED':d.type!=='PROCED')&&(!q||[d.code,d.tmt,d.name,d.generic,d.category].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(a.code).localeCompare(String(b.code)));
+  const size=20,pg=list.slice((S.page-1)*size,S.page*size);
+  return head('pill','รายชื่อเวชภัณฑ์ ยาสมุนไพร และบริการ','เพิ่มรายชื่อยาและรหัสบริการเข้าสู่ฐานข้อมูลหลักเพื่อใช้อ้างอิงในการเบิกจ่ายและวินิจฉัย (ไม่มีผลต่อยอดสต็อกในคลัง)',`<button class="btn btn-o" onclick="dlTemplate()">${ic('download')} ดาวน์โหลดไฟล์ Excel ตัวอย่าง</button>`)+
+  `<div class="note" style="display:flex;gap:12px;margin-bottom:18px">${ic('info',20)}<div><b>แจ้งเตือน: การนำเข้าข้อมูลนี้เป็นการลงทะเบียนรายชื่อ (Reference Only)</b><br>ข้อมูลที่นำเข้าจาก Excel ในหน้านี้จะเป็นการเพิ่ม<b>ชื่อและรายละเอียดเวชภัณฑ์</b>เข้าสู่ระบบเท่านั้น <u>จะยังไม่มีการเพิ่มจำนวนยาเข้าสู่คลัง (Stock)</u> ท่านต้องไปที่เมนู "ยอดยกมา" หรือ "ใบสั่งซื้อ (PO)" เพื่อรับยาเข้าคลังด้วยเลขล็อตและวันหมดอายุหลังจากลงทะเบียนรายชื่อแล้ว (รหัสที่ซ้ำกับของเดิมจะถูกปรับปรุงข้อมูล)</div></div>
+  <div class="grid gap-5" style="grid-template-columns:minmax(260px,330px) 1fr">
+   <div class="card" style="align-self:start"><div style="font-size:12px;font-weight:700;color:#475569;letter-spacing:.5px">1. เลือกประเภทการนำเข้า</div>
+    <div class="grid gap-3" style="grid-template-columns:1fr 1fr;margin:10px 0 18px">
+     <div class="typ ${S.type==='DRUG'?'on':''}" onclick="UI.dr.type='DRUG';UI.dr.preview=null;render()">${ic('pill',20)}<div style="margin-top:6px">ยาและเวชภัณฑ์ (DRUG)</div></div>
+     <div class="typ ${S.type==='PROCED'?'on':''}" onclick="UI.dr.type='PROCED';UI.dr.preview=null;render()">${ic('stethoscope',20)}<div style="margin-top:6px">บริการและหัตถการ (PROCED)</div></div></div>
+    <div style="font-size:12px;font-weight:700;color:#475569;letter-spacing:.5px">2. อัปโหลดไฟล์ EXCEL / CSV</div>
+    <label class="drop" style="display:block;margin-top:10px">${ic('upload',26)}<div style="font-weight:700;margin-top:6px">เลือกไฟล์สำหรับนำเข้า</div><div style="font-size:12px">รองรับไฟล์ Excel (.xlsx, .xls) หรือ .csv</div><input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="drugFile(this.files[0])"></label>
+    <button class="btn btn-o" style="width:100%;justify-content:center;margin-top:14px" onclick="drugForm()">${ic('plus')} หรือเพิ่มทีละรายการ</button>
+   </div>
+   <div class="card"><div style="font-size:12px;font-weight:700;color:#475569;letter-spacing:.5px">3. ตรวจสอบข้อมูล EXCEL</div><div style="font-size:12px;color:#64748b;margin-bottom:10px">แสดงข้อมูลตัวอย่างจากไฟล์ Excel ที่อ่านได้ก่อนการยืนยันบันทึกข้อมูล</div>
+    ${pv?`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px"><span>อ่านได้ <b>${pv.rows.length}</b> รายการ · ใหม่ <b style="color:#166534">${pv.rows.filter(r=>!r._exist).length}</b> · ปรับปรุง <b style="color:#1d4ed8">${pv.rows.filter(r=>r._exist).length}</b> · ข้อผิดพลาด <b style="color:#b91c1c">${pv.rows.filter(r=>r._err).length}</b></span><span style="display:flex;gap:8px"><button class="btn btn-gh btn-s" onclick="UI.dr.preview=null;render()">ล้าง</button><button class="btn btn-s" onclick="drugImport()">${ic('check')} ยืนยันบันทึก ${pv.rows.filter(r=>!r._err).length} รายการ</button></span></div>
+     <div class="tw" style="max-height:420px"><table class="tbl tbl-sm"><thead><tr><th></th><th>รหัส</th><th>ชื่อ</th><th>หมวด</th><th>หน่วย</th><th class="r">ราคา</th><th class="r">ขั้นต่ำ</th></tr></thead><tbody>${pv.rows.map(r=>`<tr><td>${r._err?`<span class="bd bd-r">${esc(r._err)}</span>`:r._exist?'<span class="bd bd-b">ปรับปรุง</span>':'<span class="bd bd-g">ใหม่</span>'}</td><td class="mono">${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.category)}</td><td>${esc(r.unit)}</td><td class="r">${fmt(r.price,2)}</td><td class="r">${esc(r.min_stock)}</td></tr>`).join('')}</tbody></table></div>`
+    :`<div style="border-top:1px solid #e2e8f0;padding-top:30px">${emptyBox('layout-grid','ยังไม่ได้เลือกไฟล์','เลือกไฟล์ทางซ้ายเพื่อแสดงตัวอย่างข้อมูล')}</div>`}
+   </div></div>
+  <div class="card" style="margin-top:20px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="seg"><button class="${S.tab==='DRUG'?'on':''}" onclick="UI.dr.tab='DRUG';UI.dr.page=1;render()">${ic('pill')} ยาและเวชภัณฑ์ (${DB.Drugs.filter(d=>d.type!=='PROCED').length})</button><button class="${S.tab==='PROCED'?'on':''}" onclick="UI.dr.tab='PROCED';UI.dr.page=1;render()">${ic('stethoscope')} บริการและหัตถการ (${DB.Drugs.filter(d=>d.type==='PROCED').length})</button></div>
+   <input class="inp" id="drq" style="max-width:300px" placeholder="ค้นหารหัส, ชื่อ, TMT..." value="${esc(S.q)}" oninput="UI.dr.q=this.value;UI.dr.page=1;rr()"></div>
+   <div class="tw"><table class="tbl tbl-sm"><thead><tr><th>รหัส</th>${S.tab==='DRUG'?'<th>TMT</th>':''}<th>ชื่อ</th><th>หมวด</th><th>หน่วย</th><th class="r">ราคา/หน่วย</th>${S.tab==='DRUG'?'<th class="r">ขั้นต่ำ</th><th class="r">คงคลัง</th><th>ที่เก็บ</th>':''}<th class="c">สถานะ</th><th class="c">จัดการ</th></tr></thead><tbody>
+   ${pg.map(d=>`<tr style="${d.active==='0'?'opacity:.5':''}"><td class="mono">${esc(d.code)}</td>${S.tab==='DRUG'?`<td class="mono" style="font-size:12px">${esc(d.tmt)}</td>`:''}<td><b>${esc(d.name)}</b><div style="font-size:12px;color:#64748b">${esc(d.generic)}</div></td><td>${esc(d.category)}</td><td>${esc(d.unit)}</td><td class="r mono">${fmt(d.price,2)}</td>${S.tab==='DRUG'?`<td class="r">${fmt(d.min_stock)}</td><td class="r mono"><b>${fmt(M.stock[d.id]||0)}</b></td><td>${d.location?`<span class="code">${esc(d.location)}</span>`:'-'}</td>`:''}<td class="c">${d.active==='0'?'<span class="bd bd-s">ระงับใช้</span>':'<span class="bd bd-g">ใช้งาน</span>'}</td><td class="c" style="white-space:nowrap"><button class="ib" onclick="drugForm('${d.id}')">${ic('pencil')}</button> <button class="ib r" onclick="delDrug('${d.id}')">${ic('trash-2')}</button></td></tr>`).join('')||`<tr><td colspan="11">${emptyBox('pill','ยังไม่มีรายการ')}</td></tr>`}
+   </tbody></table></div>${pager(list.length,S.page,size,'drPage')}</div>`;
+};
+function drPage(p){UI.dr.page=p;render()}
+function dlTemplate(){const t=UI.dr.type;const ex=t==='DRUG'?[['D0001','229978','Paracetamol 500 mg tab','Paracetamol','ยา','เม็ด',0.5,1000,5000,'LOC0002',''],['D0002','','ฟ้าทะลายโจร 400 mg cap','Andrographis paniculata','ยา','แคปซูล',1.2,500,'','LOC0002','ยาสมุนไพร'],['N0001','','ก๊อซพับ 3x3 นิ้ว','','เวชภัณฑ์มิใช่ยา','ห่อ',3,100,'','LOC0004','']]:[['P0001','ทำแผลขนาดเล็ก','9659','ครั้ง',50,''],['P0002','ฉีดยา','9929','ครั้ง',30,'']];
+  const ws=XLSX.utils.aoa_to_sheet([TPL[t],...ex]);ws['!cols']=TPL[t].map(()=>({wch:18}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,t);XLSX.writeFile(wb,`template_${t}.xlsx`)}
+function readXlsx(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];res(XLSX.utils.sheet_to_json(ws,{defval:'',raw:true}))}catch(err){rej(err)}};fr.onerror=rej;fr.readAsArrayBuffer(file)})}
+const pick=(r,keys)=>{for(const k of keys){for(const rk of Object.keys(r)){if(rk.trim().toLowerCase()===k.toLowerCase())return String(r[rk]??'').trim()}}return ''};
+async function drugFile(f){if(!f)return;try{const raw=await readXlsx(f);const t=UI.dr.type;
+  const rows=raw.map(r=>t==='DRUG'?{code:pick(r,['รหัสยา','รหัส','code']),tmt:pick(r,['รหัส TMT','TMT','tmt']),name:pick(r,['ชื่อยา/เวชภัณฑ์','ชื่อยา','ชื่อ','name']),generic:pick(r,['ชื่อสามัญ/ความแรง','ชื่อสามัญ','generic']),category:pick(r,['หมวด','category'])||'ยา',unit:pick(r,['หน่วยนับ','หน่วย','unit']),price:num(pick(r,['ราคาต่อหน่วย','ราคา','price'])),min_stock:pick(r,['จุดสั่งซื้อขั้นต่ำ','ขั้นต่ำ','min']),max_stock:pick(r,['สต็อกสูงสุด','max']),location:pick(r,['รหัสที่เก็บ','ที่เก็บ','location']),note:pick(r,['หมายเหตุ','note']),type:'DRUG'}
+    :{code:pick(r,['รหัสบริการ','รหัส','code']),name:pick(r,['ชื่อบริการ/หัตถการ','ชื่อบริการ','ชื่อ','name']),generic:pick(r,['รหัส ICD-9/หมวด','ICD-9','icd9']),category:'บริการและหัตถการ',unit:pick(r,['หน่วยนับ','หน่วย'])||'ครั้ง',price:num(pick(r,['ราคา','price'])),note:pick(r,['หมายเหตุ']),type:'PROCED'}).filter(r=>r.code||r.name);
+  const seen={};rows.forEach(r=>{r._exist=DB.Drugs.some(d=>d.code===r.code);if(!r.code)r._err='ไม่มีรหัส';else if(!r.name)r._err='ไม่มีชื่อ';else if(seen[r.code])r._err='รหัสซ้ำในไฟล์';seen[r.code]=1});
+  UI.dr.preview={rows};render();toast(`อ่านไฟล์ได้ ${rows.length} รายการ`)}catch(e){toast('อ่านไฟล์ไม่สำเร็จ: '+e.message,'err')}}
+function drugImport(){const rows=UI.dr.preview.rows.filter(r=>!r._err);const ops=[];const units=new Set(DB.Units.map(u=>u.name));
+  rows.forEach(r=>{const ex=DB.Drugs.find(d=>d.code===r.code);const row={code:r.code,tmt:r.tmt||'',name:r.name,generic:r.generic||'',type:r.type,category:r.category,unit:r.unit,price:r.price,min_stock:r.min_stock||'',max_stock:r.max_stock||'',location:r.location||'',note:r.note||'',updated:today()};
+   if(ex)ops.push({t:'Drugs',op:'update',row:{...row,id:ex.id}});else ops.push({t:'Drugs',op:'insert',row:{...row,id:uid('DR'),active:'1'}});
+   if(r.unit&&!units.has(r.unit)){units.add(r.unit);ops.push({t:'Units',op:'insert',row:{id:uid('U'),name:r.unit}})}});
+  commit(ops,`บันทึก ${rows.length} รายการแล้ว`).then(ok=>{if(ok){UI.dr.preview=null;UI.dr.tab=UI.dr.type;render()}})}
+function drugForm(id){
+  const d=id?DB.Drugs.find(x=>x.id===id):{type:UI.dr.tab||'DRUG',category:'ยา',active:'1'};const isP=d.type==='PROCED';
+  const f=(k,lb,t='text')=>`<div><label class="l">${lb}</label><input class="inp" id="df_${k}" type="${t}" step="any" value="${esc(d[k]??'')}"></div>`;
+  openModal({title:id?'แก้ไขรายการ':'เพิ่มรายการใหม่',size:'m',body:`<div class="grid gap-3" style="grid-template-columns:1fr 1fr">
+   <div><label class="l">ประเภท</label><select class="inp" id="df_type"><option value="DRUG" ${!isP?'selected':''}>ยาและเวชภัณฑ์ (DRUG)</option><option value="PROCED" ${isP?'selected':''}>บริการและหัตถการ (PROCED)</option></select></div>
+   ${f('code','รหัส *')}<div style="grid-column:1/-1"><label class="l">ชื่อยา/เวชภัณฑ์/บริการ *</label><input class="inp" id="df_name" value="${esc(d.name||'')}"></div>
+   ${f('generic','ชื่อสามัญ/ความแรง/ICD-9')}${f('tmt','รหัส TMT')}
+   <div><label class="l">หมวด</label><input class="inp" id="df_category" list="dlc" value="${esc(d.category||'')}"><datalist id="dlc">${CATS.map(c=>`<option value="${c}">`).join('')}<option value="บริการและหัตถการ"></datalist></div>
+   <div><label class="l">หน่วยนับ</label><input class="inp" id="df_unit" list="dlu" value="${esc(d.unit||'')}"><datalist id="dlu">${DB.Units.map(u=>`<option value="${esc(u.name)}">`).join('')}</datalist></div>
+   ${f('price','ราคาต่อหน่วย (บาท)','number')}${f('min_stock','จุดสั่งซื้อขั้นต่ำ','number')}${f('max_stock','สต็อกสูงสุด','number')}
+   <div><label class="l">ที่เก็บหลัก</label><select class="inp" id="df_location">${locOptions(d.location)}</select></div>
+   <div><label class="l">สถานะ</label><select class="inp" id="df_active"><option value="1">ใช้งาน</option><option value="0" ${d.active==='0'?'selected':''}>ระงับใช้</option></select></div>
+   ${f('note','หมายเหตุ')}</div>`,
+   ok:()=>{const r={id:id||uid('DR'),updated:today()};['type','code','name','generic','tmt','category','unit','price','min_stock','max_stock','location','active','note'].forEach(k=>r[k]=$('#df_'+k).value.trim());
+    if(!r.code||!r.name){toast('กรุณากรอกรหัสและชื่อ','err');return false}if(DB.Drugs.some(x=>x.code===r.code&&x.id!==r.id)){toast('รหัสซ้ำ','err');return false}
+    const ops=[{t:'Drugs',op:id?'update':'insert',row:r}];if(r.unit&&!DB.Units.some(u=>u.name===r.unit))ops.push({t:'Units',op:'insert',row:{id:uid('U'),name:r.unit}});return commit(ops)}});
+}
+function delDrug(id){const d=DB.Drugs.find(x=>x.id===id);const used=DB.Txns.some(t=>t.drug_id===id)||DB.Lots.some(l=>l.drug_id===id);
+  if(used)return confirmBox('ระงับการใช้รายการ',`"<b>${esc(d.name)}</b>" มีประวัติรับ-จ่ายแล้ว ลบไม่ได้ ต้องการเปลี่ยนเป็น "ระงับใช้" แทนหรือไม่?`,()=>commit([{t:'Drugs',op:'update',row:{id,active:'0'}}]),'ระงับใช้');
+  confirmBox('ลบรายการ',`ลบ "<b>${esc(d.name)}</b>" ?`,()=>commit([{t:'Drugs',op:'delete',id}],'ลบแล้ว'),'ลบ')}
+
+/* ---------- ยอดยกมา ---------- */
+VIEWS.opening=()=>{
+  const S=UI.ob;const[f0,f1]=fyRange(S.fy);const docs=DB.Openings.filter(o=>num(o.fy)===S.fy);const q=S.q.toLowerCase();
+  const shown=docs.filter(o=>!q||[o.doc_no,o.user,o.note,...o.items.map(i=>dname(i.drug_id)+' '+(M.drug[i.drug_id]||{}).code)].join(' ').toLowerCase().includes(q)).sort((a,b)=>String(b.doc_no).localeCompare(a.doc_no));
+  const real=docs.filter(o=>o.auto!=='1');const items=new Set();real.forEach(o=>o.items.forEach(i=>items.add(i.drug_id)));
+  const fys=[...new Set([fy0+1,fy0,fy0-1,fy0-2,...DB.Openings.map(o=>num(o.fy))])].sort((a,b)=>b-a);
+  return head('book-open','ยอดยกมา (Opening Balance)','บันทึกยอดยาเริ่มต้น (Opening Balance) เข้าคลังใหญ่',`<button class="btn btn-y" onclick="carryForward()">${ic('zap')} ยกยอดอัตโนมัติจากปี ${S.fy-1} ➔ ${S.fy}</button><button class="ib" onclick="reload()">${ic('refresh-cw')}</button><label class="btn btn-t" style="cursor:pointer">${ic('file-spreadsheet')} นำเข้า Excel<input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="obFile(this.files[0]);this.value=''"></label><button class="btn" onclick="obForm()">${ic('plus')} บันทึกยอดยกมา</button>`)+
+  `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px;font-size:13px"><span><b>ปีงบประมาณที่เลือก:</b> <select class="inp inp-s" style="width:auto;display:inline-block;background:#166534;color:#fff;border:0;font-weight:700" onchange="UI.ob.fy=+this.value;render()">${fys.map(y=>`<option value="${y}" ${y===S.fy?'selected':''}>ปีงบประมาณ ${y}</option>`).join('')}</select> (ช่วง ${thd(f0)} ถึง ${thd(f1)})</span><span style="color:#166534">* ยอดยกมาควรลงวันที่ ${thd(f0)} (วันแรกของปีงบประมาณ)</span></div>
+  <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:16px">
+   <div class="kpi"><div class="t">บันทึกยอดยกมา</div><div class="v">${real.length} <span style="font-size:13px;font-family:inherit">ครั้ง</span></div></div>
+   <div class="kpi"><div class="t">รายการยารวม</div><div class="v">${items.size} <span style="font-size:13px;font-family:inherit">รายการ</span></div></div>
+   <div class="kpi" style="background:#f0fdf4"><div class="t">มูลค่ายอดยกมารวม</div><div class="v" style="color:#047857">${baht(real.reduce((s,o)=>s+num(o.total),0))}</div></div></div>
+  <div class="card" style="margin-bottom:16px"><input class="inp" id="obq" style="max-width:420px" placeholder="ค้นหาตามชื่อยา, รหัสยา, ผู้บันทึก หรือเลขที่เอกสาร..." value="${esc(S.q)}" oninput="UI.ob.q=this.value;rr()"></div>
+  <div class="card" style="padding:0"><div style="padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700">${ic('clipboard-list',16)} ประวัติการบันทึกยอดยกมา <span class="bd bd-b">${docs.length} ครั้ง</span></div>
+  ${shown.length?`<div style="overflow:auto"><table class="tbl"><thead><tr><th>เลขที่เอกสาร</th><th>วันที่</th><th>ประเภท</th><th class="r">จำนวนรายการ</th><th class="r">มูลค่า</th><th>ผู้บันทึก</th><th class="c">จัดการ</th></tr></thead><tbody>
+  ${shown.map(o=>`<tr><td class="mono"><b>${esc(o.doc_no)}</b></td><td>${thd(o.date)}</td><td>${o.auto==='1'?'<span class="bd bd-y">ยกยอดอัตโนมัติ (อ้างอิง)</span>':'<span class="bd bd-p">บันทึกยอดยกมา</span>'}</td><td class="r">${o.items.length}</td><td class="r mono">${baht(o.total)}</td><td>${esc(o.user)}</td><td class="c" style="white-space:nowrap"><button class="ib" title="ดู" onclick="obView('${o.id}')">${ic('eye')}</button> <button class="ib r" title="ยกเลิก" onclick="obCancel('${o.id}')">${ic('trash-2')}</button></td></tr>`).join('')}</tbody></table></div>`
+  :emptyBox('book-open','ยังไม่มีประวัติการบันทึกยอดยกมา','<a style="color:#166534;text-decoration:underline;cursor:pointer" onclick="obForm()">+ บันทึกยอดแรกตอนนี้</a>')}</div>`;
+};
+function obForm(rows){
+  const f0=fyRange(UI.ob.fy)[0];
+  openModal({title:`บันทึกยอดยกมา ปีงบประมาณ ${UI.ob.fy}`,size:'w',state:{rows:rows||[{},{},{}],
+    draw(){mBody(`<div class="grid gap-3" style="grid-template-columns:200px 1fr;margin-bottom:12px"><div><label class="l">วันที่ยอดยกมา</label><input class="inp" type="date" id="obDate" value="${esc(MS.date||f0)}" onchange="MS.date=this.value"></div><div><label class="l">หมายเหตุ</label><input class="inp" id="obNote" value="${esc(MS.note||'')}" onchange="MS.note=this.value" placeholder="เช่น ตรวจนับยอดคงเหลือ ณ 30 ก.ย."></div></div>
+      ${drugDatalist()}${rowsEditor([{k:'drug_id',label:'รายการยา',type:'drug',w:260},{k:'lot_no',label:'เลขล็อต',w:100},{k:'exp',label:'วันหมดอายุ',type:'date'},{k:'qty',label:'จำนวน',type:'num',w:80},{k:'u',label:'หน่วย',type:'info',fn:r=>esc(dunit(r.drug_id))},{k:'cost',label:'ราคา/หน่วย',type:'num',w:90},{k:'location',label:'ที่เก็บ',type:'loc',w:130}])}
+      <div style="text-align:right;margin-top:10px;font-weight:700">มูลค่ารวม <span id="obTot" class="mono">${baht(MS.rows.reduce((s,r)=>s+num(r.qty)*num(r.cost),0))}</span></div>`)},
+    upd(){const e=$('#obTot');if(e)e.textContent=baht(MS.rows.reduce((s,r)=>s+num(r.qty)*num(r.cost),0))},
+    onDrug(i){const d=M.drug[MS.rows[i].drug_id];if(d){if(!MS.rows[i].cost)MS.rows[i].cost=d.price;if(!MS.rows[i].location)MS.rows[i].location=d.location}}},
+   ok:()=>{const date=MS.date||f0;const rows=MS.rows.filter(r=>r.drug_id&&num(r.qty)>0);if(!rows.length){toast('ยังไม่มีรายการที่ถูกต้อง','err');return false}
+    if(rows.some(r=>!r.exp)){toast('กรุณาระบุวันหมดอายุทุกรายการ','err');return false}
+    const B=Batch();const doc=nextNo('OB','Openings','doc_no',date);
+    const items=rows.map(r=>{const lot_id=bIn(B,{drug_id:r.drug_id,lot_no:r.lot_no,exp:r.exp,qty:r.qty,cost:r.cost,location:r.location,date,type:'OPENING',doc_no:doc,dept:'ยอดยกมา'});return{drug_id:r.drug_id,lot_id,lot_no:r.lot_no||'-',exp:r.exp,qty:num(r.qty),cost:num(r.cost)}});
+    B.ops.push({t:'Openings',op:'insert',row:{id:uid('OB'),doc_no:doc,date,fy:fyOf(date),user:user(),note:MS.note||'',auto:'0',total:items.reduce((s,i)=>s+i.qty*i.cost,0),items}});
+    return commit(B.ops,'บันทึกยอดยกมา '+doc+' แล้ว')}});
+}
+async function obFile(f){if(!f)return;try{const raw=await readXlsx(f);const miss=[];
+  const rows=raw.map(r=>{const code=pick(r,['รหัสยา','รหัส','code']);const d=DB.Drugs.find(x=>x.code===code);if(!d&&code)miss.push(code);
+   return{drug_id:d?d.id:'',lot_no:pick(r,['เลขล็อต','ล็อต','lot','lot_no']),exp:parseDateAny(r[Object.keys(r).find(k=>/หมดอายุ|exp/i.test(k))]),qty:pick(r,['จำนวน','คงเหลือ','qty']),cost:pick(r,['ราคาต่อหน่วย','ราคา','cost'])||(d?d.price:''),location:pick(r,['รหัสที่เก็บ','ที่เก็บ','location'])||(d?d.location:'')}}).filter(r=>r.drug_id);
+  if(miss.length)toast(`ไม่พบรหัสยา ${miss.length} รายการในทะเบียน: ${miss.slice(0,5).join(', ')} (ลงทะเบียนที่เมนู "นำเข้ายาและเวชภัณฑ์" ก่อน)`,'err');
+  if(rows.length)obForm(rows)}catch(e){toast('อ่านไฟล์ไม่สำเร็จ: '+e.message,'err')}}
+function lotBalancesAt(date){const b={};DB.Txns.forEach(t=>{if(String(t.date)<=date){b[t.lot_id]=(b[t.lot_id]||0)+num(t.qty_in)-num(t.qty_out)}});return b}
+function carryForward(){const fy=UI.ob.fy;const end=fyRange(fy-1)[1];const bal=lotBalancesAt(end);
+  const items=Object.keys(bal).filter(k=>bal[k]>0).map(k=>{const l=DB.Lots.find(x=>x.id===k)||{};return{drug_id:l.drug_id,lot_id:k,lot_no:l.lot_no,exp:l.exp,qty:bal[k],cost:num(l.cost)}}).filter(i=>i.drug_id);
+  if(!items.length)return toast(`ไม่พบยาคงเหลือ ณ ${thd(end)} สำหรับยกยอด`,'err');
+  if(DB.Openings.some(o=>num(o.fy)===fy&&o.auto==='1'))return toast(`ปีงบประมาณ ${fy} ยกยอดอัตโนมัติไปแล้ว`,'err');
+  const total=items.reduce((s,i)=>s+i.qty*i.cost,0);
+  confirmBox('ยกยอดอัตโนมัติ',`ระบบจะสรุปยอดคงเหลือ ณ ${thd(end,1)} จำนวน <b>${items.length}</b> ล็อต มูลค่า <b>${baht(total)}</b> เป็นยอดยกมาของปีงบประมาณ ${fy}<br><br><span style="color:#64748b;font-size:13px">หมายเหตุ: เป็นเอกสารอ้างอิงเท่านั้น ไม่เพิ่มยอดในคลังซ้ำ เพราะยาคงเหลือยังอยู่ในคลังต่อเนื่องอยู่แล้ว</span>`,
+   ()=>{const date=fyRange(fy)[0];return commit([{t:'Openings',op:'insert',row:{id:uid('OB'),doc_no:nextNo('OB','Openings','doc_no',date),date,fy,user:user(),note:`ยกยอดอัตโนมัติจากปีงบประมาณ ${fy-1}`,auto:'1',total,items}}],'ยกยอดเรียบร้อย')},'ยกยอด',false)}
+function obView(id){const o=DB.Openings.find(x=>x.id===id);openModal({title:`เอกสาร ${esc(o.doc_no)} — ${thd(o.date)}`,size:'m',noOk:true,body:`<p style="margin-top:0;color:#64748b">${esc(o.note)} · ผู้บันทึก ${esc(o.user)}</p><div class="tw"><table class="tbl tbl-sm"><thead><tr><th>#</th><th>รายการ</th><th>ล็อต</th><th>หมดอายุ</th><th class="r">จำนวน</th><th class="r">ราคา</th><th class="r">มูลค่า</th></tr></thead><tbody>${o.items.map((i,k)=>`<tr><td>${k+1}</td><td>${esc(dname(i.drug_id))}</td><td>${esc(i.lot_no)}</td><td>${thd(i.exp)}</td><td class="r">${fmt(i.qty)} ${esc(dunit(i.drug_id))}</td><td class="r">${fmt(i.cost,2)}</td><td class="r">${fmt(i.qty*i.cost,2)}</td></tr>`).join('')}</tbody></table></div><div style="text-align:right;font-weight:700;margin-top:8px">รวม ${baht(o.total)}</div>`})}
+function obCancel(id){const o=DB.Openings.find(x=>x.id===id);
+  if(o.auto==='1')return confirmBox('ลบเอกสารยกยอด',`ลบเอกสารอ้างอิง ${esc(o.doc_no)} ?`,()=>commit([{t:'Openings',op:'delete',id}],'ลบแล้ว'),'ลบ');
+  confirmBox('ยกเลิกยอดยกมา',`ยกเลิกเอกสาร ${esc(o.doc_no)} ระบบจะหักยอดที่บันทึกไว้ออกจากคลัง (ต้องมียอดคงเหลือในล็อตเพียงพอ)`,()=>{const B=Batch();
+   o.items.forEach(i=>bOut(B,{lot_id:i.lot_id,qty:-(-i.qty),type:'OPENING',doc_no:o.doc_no,date:o.date,dept:'ยกเลิกยอดยกมา',note:'ยกเลิกเอกสาร '+o.doc_no}));
+   // บันทึกเป็นรายการรับติดลบ เพื่อให้รายงานสุทธิถูกต้อง
+   B.ops.filter(x=>x.t==='Txns').forEach(x=>{x.row.qty_in=-x.row.qty_out;x.row.qty_out=0});
+   B.ops.push({t:'Openings',op:'delete',id});bAudit(B,'ยกเลิกยอดยกมา',o.doc_no,'');return commit(B.ops,'ยกเลิกแล้ว')},'ยืนยันยกเลิก')}
+
+/* ---------- ใบสั่งซื้อ (PO) ---------- */
+VIEWS.po=()=>{
+  const S=UI.po;const q=S.q.toLowerCase();const cnt=s=>DB.POs.filter(p=>s==='ALL'||p.status===s).length;
+  const rows=DB.POs.filter(p=>(S.f==='ALL'||p.status===S.f)&&(!q||[p.po_no,p.supplier,p.user].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date+b.po_no).localeCompare(a.date+a.po_no));
+  const k=(s,l,c)=>`<div class="kpi click ${S.f===s?'sel':''}" onclick="UI.po.f='${s}';render()"><div class="t" style="color:${c}">${l}</div><div class="v" style="color:${c}">${cnt(s)}</div></div>`;
+  return head('clipboard-list','การสั่งซื้อยาเข้าคลังกลาง (Purchase Orders)','ออกใบสั่งซื้อและตรวจสอบรับยาเข้าสต็อกคลังยาใหญ่',`<button class="btn btn-b" onclick="poForm()">${ic('plus')} สร้างใบสั่งซื้อ (PO)</button>`)+
+  `<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px">${k('ALL','ทั้งหมด','#1d4ed8')}${k('WAITING','รอยาเข้า','#c2410c')}${k('PARTIAL','รับเข้าบางส่วน','#0e7490')}${k('RECEIVED','รับของแล้ว','#047857')}${k('CANCELLED','ยกเลิก','#be123c')}</div>
+  <div class="card" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px"><input class="inp" id="poq" style="max-width:420px" placeholder="ค้นหาตามเลขที่ PO, ชื่อคู่ค้า, ผู้บันทึก..." value="${esc(S.q)}" oninput="UI.po.q=this.value;rr()"><span style="display:flex;gap:8px;align-items:center"><button class="btn btn-o btn-s" onclick="reload()">${ic('refresh-cw')} รีเฟรช</button><span class="bd bd-s">พบ ${rows.length} รายการ</span></span></div>
+  <div class="card" style="padding:0"><div style="overflow:auto"><table class="tbl"><thead><tr><th>เลขที่ใบสั่งซื้อ</th><th>ผู้จัดจำหน่าย (SUPPLIER)</th><th>วันที่สั่งซื้อ</th><th class="r">ยอดเงินรวม</th><th class="c">สถานะ</th><th>ผู้บันทึก</th><th class="c">การจัดการ</th></tr></thead><tbody>
+  ${rows.map(p=>`<tr><td class="mono"><b>${esc(p.po_no)}</b></td><td>${esc(p.supplier)}<div style="font-size:12px;color:#64748b">${p.items.length} รายการ</div></td><td>${thd(p.date)}</td><td class="r mono">${baht(p.total)}</td><td class="c">${bd(PO_ST[p.status])}</td><td>${esc(p.user)}</td><td class="c" style="white-space:nowrap">
+   <button class="ib" title="ดู/พิมพ์" onclick="poView('${p.id}')">${ic('eye')}</button>
+   ${p.status==='WAITING'||p.status==='PARTIAL'?`<button class="btn btn-t btn-s" onclick="poReceive('${p.id}')">${ic('package-check')} รับของ</button>`:''}
+   ${p.status==='WAITING'?`<button class="ib" title="แก้ไข" onclick="poForm('${p.id}')">${ic('pencil')}</button>`:''}
+   ${p.status==='WAITING'||p.status==='PARTIAL'?`<button class="ib r" title="ยกเลิก" onclick="poCancel('${p.id}')">${ic('x')}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="7">${emptyBox('inbox','ไม่พบข้อมูลใบสั่งซื้อในระบบ')}</td></tr>`}
+  </tbody></table></div></div>`;
+};
+function poForm(id){const p=id?DB.POs.find(x=>x.id===id):null;
+  openModal({title:p?'แก้ไขใบสั่งซื้อ '+esc(p.po_no):'สร้างใบสั่งซื้อ (PO)',size:'w',state:{rows:p?p.items.map(i=>({...i})):[{},{}],supplier:p?p.supplier:'',date:p?p.date:today(),note:p?p.note:'',
+   draw(){const sup=[...new Set(DB.POs.map(x=>x.supplier).filter(Boolean))];mBody(`<div class="grid gap-3" style="grid-template-columns:2fr 1fr 2fr;margin-bottom:12px"><div><label class="l">ผู้จัดจำหน่าย / แหล่งที่ซื้อ *</label><input class="inp" list="dls" value="${esc(MS.supplier)}" onchange="MS.supplier=this.value" placeholder="เช่น รพ.กุสุมาลย์ / องค์การเภสัชกรรม"><datalist id="dls">${sup.map(s=>`<option value="${esc(s)}">`).join('')}</datalist></div><div><label class="l">วันที่สั่งซื้อ</label><input class="inp" type="date" value="${esc(MS.date)}" onchange="MS.date=this.value"></div><div><label class="l">หมายเหตุ</label><input class="inp" value="${esc(MS.note)}" onchange="MS.note=this.value"></div></div>
+    ${drugDatalist()}${rowsEditor([{k:'drug_id',label:'รายการยา',type:'drug',w:300},{k:'s',label:'คงคลัง',type:'info',fn:r=>r.drug_id?fmt(M.stock[r.drug_id]||0)+' '+esc(dunit(r.drug_id)):''},{k:'qty',label:'จำนวนสั่ง',type:'num',w:90},{k:'price',label:'ราคา/หน่วย',type:'num',w:100}])}
+    <div style="text-align:right;margin-top:10px;font-weight:700">ยอดเงินรวม <span id="poTot" class="mono">${baht(MS.rows.reduce((s,r)=>s+num(r.qty)*num(r.price),0))}</span></div>`)},
+   upd(){const e=$('#poTot');if(e)e.textContent=baht(MS.rows.reduce((s,r)=>s+num(r.qty)*num(r.price),0))},
+   onDrug(i){const d=M.drug[MS.rows[i].drug_id];if(d&&!MS.rows[i].price)MS.rows[i].price=d.price}},
+   ok:()=>{const items=MS.rows.filter(r=>r.drug_id&&num(r.qty)>0).map(r=>({drug_id:r.drug_id,qty:num(r.qty),price:num(r.price),recv:num(r.recv)}));
+    if(!MS.supplier){toast('กรุณาระบุผู้จัดจำหน่าย','err');return false}if(!items.length){toast('กรุณาเพิ่มรายการยา','err');return false}
+    const total=items.reduce((s,i)=>s+i.qty*i.price,0);
+    if(p)return commit([{t:'POs',op:'update',row:{id:p.id,supplier:MS.supplier,date:MS.date,note:MS.note,items,total}}]);
+    const no=nextNo('PO','POs','po_no',MS.date);return commit([{t:'POs',op:'insert',row:{id:uid('PO'),po_no:no,date:MS.date,supplier:MS.supplier,status:'WAITING',total,user:user(),note:MS.note,items}}],'สร้าง '+no+' แล้ว')}});
+}
+function poReceive(id){const p=DB.POs.find(x=>x.id===id);
+  openModal({title:`รับยาเข้าคลังตามใบสั่งซื้อ ${esc(p.po_no)}`,size:'w',state:{fixed:true,date:today(),rows:p.items.map((i,k)=>({k,drug_id:i.drug_id,ordered:i.qty,recv0:num(i.recv),qty:Math.max(0,i.qty-num(i.recv)),cost:i.price,location:(M.drug[i.drug_id]||{}).location||''})),
+   draw(){mBody(`<div style="display:flex;gap:14px;align-items:end;margin-bottom:12px;flex-wrap:wrap"><div><label class="l">วันที่รับของ</label><input class="inp" type="date" value="${esc(MS.date)}" onchange="MS.date=this.value"></div><div style="flex:1"><label class="l">เลขที่ใบส่งของ/ใบกำกับ (ถ้ามี)</label><input class="inp" value="${esc(MS.inv||'')}" onchange="MS.inv=this.value"></div></div>
+    ${rowsEditor([{k:'n',label:'รายการ',type:'info',fn:r=>`<b>${esc(dname(r.drug_id))}</b>`},{k:'o',label:'สั่ง/รับแล้ว',type:'info',fn:r=>`${fmt(r.ordered)} / ${fmt(r.recv0)} ${esc(dunit(r.drug_id))}`},{k:'qty',label:'จำนวนรับครั้งนี้',type:'num',w:90},{k:'lot_no',label:'เลขล็อต *',w:110},{k:'exp',label:'วันหมดอายุ *',type:'date'},{k:'cost',label:'ราคา/หน่วย',type:'num',w:90},{k:'location',label:'ที่เก็บ',type:'loc',w:130}])}
+    <p style="font-size:12.5px;color:#64748b;margin-bottom:0">ถ้าแต่ละรายการมีหลายล็อต ให้รับทีละล็อต (บันทึกครั้งแรก แล้วกด "รับของ" อีกครั้งสำหรับล็อตถัดไป)</p>`)}},
+   okText:'ยืนยันรับเข้าคลัง',
+   ok:()=>{const rows=MS.rows.filter(r=>num(r.qty)>0);if(!rows.length){toast('ไม่มีจำนวนรับ','err');return false}
+    if(rows.some(r=>!r.exp||!String(r.lot_no||'').trim())){toast('กรุณาระบุเลขล็อตและวันหมดอายุทุกรายการที่รับ','err');return false}
+    const B=Batch();const items=p.items.map(i=>({...i}));
+    rows.forEach(r=>{bIn(B,{drug_id:r.drug_id,lot_no:r.lot_no,exp:r.exp,qty:r.qty,cost:r.cost,location:r.location,date:MS.date,type:'RECEIVE',doc_no:p.po_no,dept:p.supplier,note:MS.inv?'ใบส่งของ '+MS.inv:''});items[r.k].recv=num(items[r.k].recv)+num(r.qty);
+      const d=M.drug[r.drug_id];if(d&&num(r.cost)>0&&num(d.price)!==num(r.cost))B.ops.push({t:'Drugs',op:'update',row:{id:d.id,price:num(r.cost)}})});
+    const status=items.every(i=>num(i.recv)>=num(i.qty))?'RECEIVED':'PARTIAL';
+    B.ops.push({t:'POs',op:'update',row:{id:p.id,status,items}});return commit(B.ops,status==='RECEIVED'?'รับของครบแล้ว':'รับเข้าบางส่วนแล้ว')}});
+}
+function poCancel(id){const p=DB.POs.find(x=>x.id===id);promptBox('ยกเลิกใบสั่งซื้อ '+esc(p.po_no),'เหตุผลการยกเลิก (ยาที่รับเข้าแล้วจะยังคงอยู่ในคลัง)',v=>{if(!v){toast('กรุณาระบุเหตุผล','err');return false}const B=Batch();B.ops.push({t:'POs',op:'update',row:{id,status:'CANCELLED',note:(p.note?p.note+' | ':'')+'ยกเลิก: '+v}});bAudit(B,'ยกเลิก PO',p.po_no,v);return commit(B.ops,'ยกเลิกแล้ว')})}
+function poView(id){const p=DB.POs.find(x=>x.id===id);const html=poPaper(p);openModal({title:'ใบสั่งซื้อ '+esc(p.po_no),size:'w',noOk:true,body:`<div class="paperwrap"><div class="paper">${html}</div></div>`,extraFoot:`<button class="btn" onclick="printHTML(poPaper(DB.POs.find(x=>x.id==='${id}')))">${ic('printer')} พิมพ์</button>`})}
+function poPaper(p){return `<h2>ใบสั่งซื้อยาและเวชภัณฑ์</h2><div class="sub">${esc(M.set.org_name||'')}</div><div class="hdr"><span>เลขที่ <b>${esc(p.po_no)}</b></span><span>วันที่ ${thd(p.date,1)}</span><span>ผู้จัดจำหน่าย ${esc(p.supplier)}</span><span>สถานะ ${PO_ST[p.status][0]}</span></div>
+ <table><thead><tr><th>ลำดับ</th><th>รหัส</th><th>รายการ</th><th>หน่วย</th><th>จำนวนสั่ง</th><th>รับแล้ว</th><th>ราคา/หน่วย</th><th>จำนวนเงิน</th></tr></thead><tbody>${p.items.map((i,k)=>`<tr><td class="c">${k+1}</td><td>${esc((M.drug[i.drug_id]||{}).code)}</td><td>${esc(dname(i.drug_id))}</td><td class="c">${esc(dunit(i.drug_id))}</td><td class="r">${fmt(i.qty)}</td><td class="r">${fmt(i.recv)}</td><td class="r">${fmt(i.price,2)}</td><td class="r">${fmt(i.qty*i.price,2)}</td></tr>`).join('')}<tr><td colspan="7" class="r"><b>รวมเป็นเงิน</b></td><td class="r"><b>${fmt(p.total,2)}</b></td></tr></tbody></table>
+ ${p.note?`<p>หมายเหตุ: ${esc(p.note)}</p>`:''}<div class="sig"><div>ลงชื่อ.......................................ผู้สั่งซื้อ<br>(${esc(p.user)})</div><div>ลงชื่อ.......................................ผู้อนุมัติ<br>(.......................................)</div></div>`}
+
+/* ---------- ใบเบิก ---------- */
+VIEWS.reqs=()=>{
+  const S=UI.rq;const q=S.q.toLowerCase();const cnt=s=>DB.Reqs.filter(r=>s==='ALL'||r.status===s).length;
+  const rows=DB.Reqs.filter(r=>(S.f==='ALL'||r.status===S.f)&&(S.k==='ALL'||r.kind===S.k)&&(!q||[r.req_no,r.dept,r.requester,r.approver].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date+b.req_no).localeCompare(a.date+a.req_no));
+  const k=(s,l,sub,c)=>`<div class="kpi click ${S.f===s?'sel':''}" onclick="UI.rq.f='${s}';render()"><div class="t">${l}</div><div class="v">${cnt(s)}</div><div style="font-size:12px;color:#64748b;display:flex;justify-content:space-between">${sub}<span style="width:8px;height:8px;border-radius:50%;background:${c};margin-top:4px"></span></div></div>`;
+  const audits=DB.Audit.slice().sort((a,b)=>String(b.ts).localeCompare(a.ts));
+  return head('list','อนุมัติจัดส่งใบเบิกยา (Fulfillment)','อนุมัติ แก้ไข ยกเลิก และตรวจสอบประวัติใบเบิกยาจากคลังยาย่อยประจำสถานีต่างๆ',`<button class="btn btn-b" onclick="rqForm()">${ic('plus')} สร้างใบเบิก</button><button class="btn btn-o" onclick="reload()">${ic('refresh-cw')} รีเฟรช</button>`)+
+  `<div class="seg" style="margin-bottom:16px"><button class="${S.tab==='list'?'on':''}" onclick="UI.rq.tab='list';render()">${ic('file-text')} รายการใบเบิกยา (${DB.Reqs.length})</button><button class="${S.tab==='audit'?'on':''}" onclick="UI.rq.tab='audit';render()">${ic('history')} ประวัติการแก้ไขและยกเลิก (Audit Logs)</button></div>`+
+  (S.tab==='audit'?`<div class="card" style="padding:0"><div style="overflow:auto"><table class="tbl"><thead><tr><th>วันเวลา</th><th>ผู้ทำรายการ</th><th>การกระทำ</th><th>เอกสาร</th><th>รายละเอียด</th></tr></thead><tbody>${audits.map(a=>`<tr><td>${thd(a.ts)} ${String(a.ts).slice(11,16)}</td><td>${esc(a.user)}</td><td><span class="bd bd-o">${esc(a.action)}</span></td><td class="mono">${esc(a.ref)}</td><td style="font-size:13px">${esc(a.detail)}</td></tr>`).join('')||`<tr><td colspan="5">${emptyBox('history','ยังไม่มีประวัติ')}</td></tr>`}</tbody></table></div></div>`:
+  `<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px">${k('ALL','ทั้งหมด','ใบเบิกทั้งหมด','#3b82f6')}${k('PENDING','รออนุมัติ / จัดส่ง','รอดำเนินการ','#f59e0b')}${k('SHIPPED','จัดส่งแล้ว (รอรับ)','ระหว่างขนส่ง','#6366f1')}${k('RECEIVED','รับเข้าสำเร็จ','เสร็จสมบูรณ์','#10b981')}${k('CANCELLED','ยกเลิกแล้ว','ไม่อนุมัติ/ยกเลิก','#ef4444')}</div>
+  <div class="card" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center"><input class="inp" id="rqq" style="max-width:380px" placeholder="ค้นหาเลขที่ใบเบิก, หน่วยงาน, ผู้ทำรายการ..." value="${esc(S.q)}" oninput="UI.rq.q=this.value;rr()">
+   <span style="display:flex;gap:6px;align-items:center;font-size:13px"><b>ประเภท:</b>${[['ALL','ทั้งหมด'],['ISSUE','จ่ายออก (เบิกยา)'],['RETURN','รับเข้า (คืนยา)']].map(([v,l])=>`<button class="chip ${S.k===v?'on':''}" onclick="UI.rq.k='${v}';render()">${l}</button>`).join('')}</span></div>
+  <div class="card" style="padding:0"><div style="overflow:auto"><table class="tbl"><thead><tr><th>เลขที่ใบขอเบิก</th><th>ประเภท</th><th>สถานีย่อย (STATION)</th><th>วันที่ส่งขอเบิก</th><th class="c">สถานะ</th><th>ผู้ส่งเบิก</th><th>ผู้อนุมัติ</th><th class="c">การจัดการ</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td class="mono"><b>${esc(r.req_no)}</b><div style="font-size:12px;color:#64748b;font-family:inherit">${r.items.length} รายการ</div></td><td>${r.kind==='RETURN'?'<span class="bd bd-y">รับเข้า (คืนยา)</span>':'<span class="bd bd-b">จ่ายออก (เบิกยา)</span>'}</td><td>${esc(r.dept)}</td><td>${thd(r.date)}</td><td class="c">${bd(RQ_ST[r.status])}</td><td>${esc(r.requester)}</td><td>${esc(r.approver)||'-'}</td><td class="c" style="white-space:nowrap">
+   <button class="ib" title="ดู/พิมพ์" onclick="rqView('${r.id}')">${ic('eye')}</button>
+   ${r.status==='PENDING'?(r.kind==='RETURN'?`<button class="btn btn-t btn-s" onclick="rqReturnRecv('${r.id}')">${ic('package-check')} รับคืนเข้าคลัง</button>`:`<button class="btn btn-t btn-s" onclick="rqShip('${r.id}')">${ic('truck')} อนุมัติ/จัดส่ง</button>`)+` <button class="ib" title="แก้ไข" onclick="rqForm('${r.id}')">${ic('pencil')}</button>`:''}
+   ${r.status==='SHIPPED'?`<button class="btn btn-b btn-s" onclick="rqGot('${r.id}')">${ic('check')} ยืนยันรับยา</button>`:''}
+   ${r.status!=='CANCELLED'?`<button class="ib r" title="ยกเลิก" onclick="rqCancel('${r.id}')">${ic('x')}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="8">${emptyBox('inbox','ไม่พบข้อมูลใบเบิกยาในระบบ')}</td></tr>`}
+  </tbody></table></div></div>`);
+};
+function rqForm(id){const r=id?DB.Reqs.find(x=>x.id===id):null;
+  if(!DB.Depts.length){toast('กรุณาเพิ่ม "หน่วยงานที่เบิก" ก่อน','err');return go('depts')}
+  openModal({title:r?'แก้ไขใบเบิก '+esc(r.req_no):'สร้างใบเบิก',size:'w',state:{rows:r?r.items.map(i=>({...i})):[{},{}],kind:r?r.kind:'ISSUE',dept:r?r.dept:DB.Depts[0].name,date:r?r.date:today(),requester:r?r.requester:user(),note:r?r.note:'',
+   draw(){const ret=MS.kind==='RETURN';mBody(`<div class="grid gap-3" style="grid-template-columns:1.2fr 1.5fr 1fr 1.3fr;margin-bottom:12px">
+    <div><label class="l">ประเภท</label><select class="inp" onchange="MS.kind=this.value;MS.draw()"><option value="ISSUE" ${!ret?'selected':''}>จ่ายออก (เบิกยา)</option><option value="RETURN" ${ret?'selected':''}>รับเข้า (คืนยา)</option></select></div>
+    <div><label class="l">หน่วยงาน/สถานีย่อย</label><select class="inp" onchange="MS.dept=this.value">${DB.Depts.map(d=>`<option ${d.name===MS.dept?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+    <div><label class="l">วันที่ขอเบิก</label><input class="inp" type="date" value="${esc(MS.date)}" onchange="MS.date=this.value"></div>
+    <div><label class="l">ผู้ส่งเบิก</label><input class="inp" value="${esc(MS.requester)}" onchange="MS.requester=this.value"></div></div>
+    <div style="margin-bottom:12px"><label class="l">หมายเหตุ</label><input class="inp" value="${esc(MS.note)}" onchange="MS.note=this.value"></div>
+    ${drugDatalist()}${rowsEditor(ret?[{k:'drug_id',label:'รายการยาที่คืน',type:'drug',w:280},{k:'qty',label:'จำนวนคืน',type:'num',w:80},{k:'u',label:'หน่วย',type:'info',fn:r=>esc(dunit(r.drug_id))},{k:'lot_no',label:'เลขล็อต',w:100},{k:'exp',label:'วันหมดอายุ',type:'date'},{k:'note',label:'เหตุผลการคืน',w:140}]
+     :[{k:'drug_id',label:'รายการยา',type:'drug',w:320},{k:'s',label:'คงคลัง (ใช้ได้)',type:'info',fn:r=>r.drug_id?`<b>${fmt(availOf(r.drug_id))}</b> ${esc(dunit(r.drug_id))}`:''},{k:'qty',label:'จำนวนขอเบิก',type:'num',w:90},{k:'note',label:'หมายเหตุ',w:140}])}`)}},
+   ok:()=>{const items=MS.rows.filter(x=>x.drug_id&&num(x.qty)>0).map(x=>({drug_id:x.drug_id,qty:num(x.qty),note:x.note||'',lot_no:x.lot_no||'',exp:x.exp||''}));if(!items.length){toast('กรุณาเพิ่มรายการยา','err');return false}
+    const B=Batch();const base={kind:MS.kind,dept:MS.dept,date:MS.date,requester:MS.requester,note:MS.note,items};
+    if(r){B.ops.push({t:'Reqs',op:'update',row:{id:r.id,...base}});bAudit(B,'แก้ไขใบเบิก',r.req_no,`${r.items.length}→${items.length} รายการ`);return commit(B.ops)}
+    const no=nextNo('RQ','Reqs','req_no',MS.date);B.ops.push({t:'Reqs',op:'insert',row:{id:uid('RQ'),req_no:no,status:'PENDING',approver:'',ship_date:'',recv_date:'',...base}});return commit(B.ops,'สร้าง '+no+' แล้ว')}});
+}
+function rqShip(id){const r=DB.Reqs.find(x=>x.id===id);
+  openModal({title:`อนุมัติ/จัดส่งใบเบิก ${esc(r.req_no)} — ${esc(r.dept)}`,size:'w',okText:'อนุมัติและตัดจ่าย (FEFO)',state:{fixed:true,date:today(),rows:r.items.map(i=>({...i,approved:Math.min(num(i.qty),availOf(i.drug_id))})),
+   draw(){mBody(`<div style="display:flex;gap:14px;align-items:end;margin-bottom:12px"><div><label class="l">วันที่จ่าย</label><input class="inp" type="date" value="${esc(MS.date)}" onchange="MS.date=this.value"></div><div class="note" style="flex:1;padding:9px 12px">${ic('info',15)} ระบบจะตัดจ่ายจากล็อตที่หมดอายุก่อน (FEFO) และไม่จ่ายล็อตที่หมดอายุแล้ว</div></div>
+    ${rowsEditor([{k:'n',label:'รายการ',type:'info',fn:x=>`<b>${esc(dname(x.drug_id))}</b>`},{k:'q',label:'ขอเบิก',type:'info',fn:x=>fmt(x.qty)+' '+esc(dunit(x.drug_id))},{k:'a',label:'คงคลังใช้ได้',type:'info',fn:x=>{const a=availOf(x.drug_id);return `<b style="color:${a<num(x.qty)?'#b91c1c':'#166534'}">${fmt(a)}</b>`}},{k:'approved',label:'จำนวนอนุมัติจ่าย',type:'num',w:90},{k:'l',label:'ล็อตที่จะตัด (FEFO)',type:'info',fn:x=>allocate(x.drug_id,x.approved).alloc.map(a=>`${esc(a.lot_no)} (${thd(a.exp)}) ×${fmt(a.qty)}`).join('<br>')||'-'}])}
+    <p style="font-size:12.5px;color:#64748b">เปลี่ยนจำนวนอนุมัติแล้วคลิกที่ว่างเพื่อดูล็อตที่จะตัดจ่าย <button class="btn btn-gh btn-s" onclick="MS.draw()">คำนวณล็อตใหม่</button></p>`)}},
+   ok:()=>{const B=Batch();const items=[];
+    for(const x of MS.rows){const q=num(x.approved);const{alloc,short}=allocate(x.drug_id,q);if(short>0){toast(`${dname(x.drug_id)} คงคลังไม่พอ (ขาด ${fmt(short)})`,'err');return false}
+     alloc.forEach(a=>bOut(B,{lot_id:a.lot_id,qty:a.qty,type:'ISSUE',doc_no:r.req_no,date:MS.date,dept:r.dept}));items.push({drug_id:x.drug_id,qty:num(x.qty),approved:q,note:x.note||'',alloc})}
+    if(!items.some(i=>i.approved>0)){toast('ไม่มีจำนวนอนุมัติจ่าย','err');return false}
+    B.ops.push({t:'Reqs',op:'update',row:{id:r.id,status:'SHIPPED',approver:user(),ship_date:MS.date,items}});return commit(B.ops,'อนุมัติและตัดจ่ายแล้ว')}});
+}
+function rqGot(id){const r=DB.Reqs.find(x=>x.id===id);confirmBox('ยืนยันรับยา',`หน่วยงาน <b>${esc(r.dept)}</b> ได้รับยาตามใบเบิก ${esc(r.req_no)} ครบถ้วนแล้ว?`,()=>commit([{t:'Reqs',op:'update',row:{id,status:'RECEIVED',recv_date:today()}}],'รับเข้าสำเร็จ'),'ยืนยันรับ',false)}
+function rqReturnRecv(id){const r=DB.Reqs.find(x=>x.id===id);
+  openModal({title:`รับยาคืนเข้าคลัง ${esc(r.req_no)} — ${esc(r.dept)}`,size:'w',okText:'รับคืนเข้าคลัง',state:{fixed:true,date:today(),rows:r.items.map(i=>({...i,cost:(DB.Lots.find(l=>l.drug_id===i.drug_id&&l.lot_no===i.lot_no)||M.drug[i.drug_id]||{}).cost??(M.drug[i.drug_id]||{}).price,location:(M.drug[i.drug_id]||{}).location||''})),
+   draw(){mBody(`<div style="margin-bottom:12px"><label class="l">วันที่รับคืน</label><input class="inp" style="max-width:200px" type="date" value="${esc(MS.date)}" onchange="MS.date=this.value"></div>${rowsEditor([{k:'n',label:'รายการ',type:'info',fn:x=>`<b>${esc(dname(x.drug_id))}</b>`},{k:'qty',label:'จำนวนรับคืน',type:'num',w:80},{k:'lot_no',label:'เลขล็อต *',w:100},{k:'exp',label:'วันหมดอายุ *',type:'date'},{k:'cost',label:'ราคา/หน่วย',type:'num',w:90},{k:'location',label:'ที่เก็บ',type:'loc',w:130}])}`)}},
+   ok:()=>{const rows=MS.rows.filter(x=>num(x.qty)>0);if(rows.some(x=>!x.exp||!x.lot_no)){toast('กรุณาระบุเลขล็อตและวันหมดอายุ','err');return false}
+    const B=Batch();const items=rows.map(x=>{const lot_id=bIn(B,{drug_id:x.drug_id,lot_no:x.lot_no,exp:x.exp,qty:x.qty,cost:x.cost,location:x.location,date:MS.date,type:'RETURN',doc_no:r.req_no,dept:r.dept,note:x.note});return{drug_id:x.drug_id,qty:num(x.qty),approved:num(x.qty),lot_no:x.lot_no,exp:x.exp,note:x.note||'',alloc:[{lot_id,lot_no:x.lot_no,exp:x.exp,qty:num(x.qty),cost:num(x.cost)}]}});
+    B.ops.push({t:'Reqs',op:'update',row:{id:r.id,status:'RECEIVED',approver:user(),ship_date:MS.date,recv_date:MS.date,items}});return commit(B.ops,'รับคืนเข้าคลังแล้ว')}});
+}
+function rqCancel(id){const r=DB.Reqs.find(x=>x.id===id);const moved=r.status!=='PENDING';
+  promptBox('ยกเลิกใบเบิก '+esc(r.req_no),moved?(r.kind==='RETURN'?'เหตุผล — ระบบจะหักยาที่รับคืนออกจากคลัง':'เหตุผล — ระบบจะคืนยาที่ตัดจ่ายแล้วกลับเข้าล็อตเดิม'):'เหตุผลการยกเลิก/ไม่อนุมัติ',v=>{if(!v){toast('กรุณาระบุเหตุผล','err');return false}
+   const B=Batch();
+   if(moved){r.items.forEach(i=>(i.alloc||[]).forEach(a=>{
+     if(r.kind==='RETURN'){bOut(B,{lot_id:a.lot_id,qty:a.qty,type:'RETURN',doc_no:r.req_no,dept:r.dept,note:'ยกเลิก: '+v});const t=B.ops[B.ops.length-1].row;t.qty_in=-t.qty_out;t.qty_out=0}
+     else{bOut(B,{lot_id:a.lot_id,qty:-a.qty,type:'ISSUE',doc_no:r.req_no,dept:r.dept,note:'ยกเลิก: '+v})}}))}
+   B.ops.push({t:'Reqs',op:'update',row:{id,status:'CANCELLED',note:(r.note?r.note+' | ':'')+'ยกเลิก: '+v}});bAudit(B,moved?'ยกเลิก+คืนสต็อก':'ยกเลิก/ไม่อนุมัติ',r.req_no,v);return commit(B.ops,'ยกเลิกแล้ว')})}
+function rqView(id){const r=DB.Reqs.find(x=>x.id===id);openModal({title:'ใบเบิก '+esc(r.req_no),size:'w',noOk:true,body:`<div class="paperwrap"><div class="paper">${reqPaper(r)}</div></div>`,extraFoot:`<button class="btn" onclick="printHTML(reqPaper(DB.Reqs.find(x=>x.id==='${id}')))">${ic('printer')} พิมพ์</button>`})}
+function reqPaper(r){let tot=0;const ret=r.kind==='RETURN';
+  const rows=r.items.map((i,k)=>{const al=i.alloc||[];const val=al.reduce((s,a)=>s+num(a.qty)*num(a.cost),0);tot+=val;const cost=al.length?val/Math.max(1,al.reduce((s,a)=>s+num(a.qty),0)):num((M.drug[i.drug_id]||{}).price);
+   return `<tr><td class="c">${k+1}</td><td>${esc((M.drug[i.drug_id]||{}).code)}</td><td>${esc(dname(i.drug_id))}</td><td class="c">${esc(dunit(i.drug_id))}</td><td class="r">${fmt(i.qty)}</td><td class="r">${i.approved!=null?fmt(i.approved):''}</td><td style="font-size:11.5px">${al.map(a=>`${esc(a.lot_no)} / ${thd(a.exp)}${al.length>1?' ×'+fmt(a.qty):''}`).join('<br>')}</td><td class="r">${fmt(cost,2)}</td><td class="r">${val?fmt(val,2):''}</td><td>${esc(i.note)}</td></tr>`}).join('');
+  return `<h2>${ret?'ใบส่งคืนยาและเวชภัณฑ์':'ใบเบิก/ใบจ่ายยาและเวชภัณฑ์'}</h2><div class="sub">${esc(M.set.org_name||'')}</div>
+  <div class="hdr"><span>เลขที่ <b>${esc(r.req_no)}</b></span><span>วันที่ขอ${ret?'คืน':'เบิก'} ${thd(r.date,1)}</span><span>หน่วยงาน ${esc(r.dept)}</span><span>วันที่${ret?'รับคืน':'จ่าย'} ${r.ship_date?thd(r.ship_date,1):'.............'}</span></div>
+  <table><thead><tr><th>ลำดับ</th><th>รหัส</th><th>รายการ</th><th>หน่วย</th><th>จำนวน${ret?'คืน':'ขอเบิก'}</th><th>จำนวน${ret?'รับ':'จ่าย'}</th><th>ล็อต / วันหมดอายุ</th><th>ราคา/หน่วย</th><th>มูลค่า</th><th>หมายเหตุ</th></tr></thead><tbody>${rows}<tr><td colspan="8" class="r"><b>รวมมูลค่า</b></td><td class="r"><b>${fmt(tot,2)}</b></td><td></td></tr></tbody></table>
+  ${r.note?`<p>หมายเหตุ: ${esc(r.note)}</p>`:''}
+  <div class="sig"><div>ลงชื่อ.......................................ผู้${ret?'ส่งคืน':'เบิก'}<br>(${esc(r.requester)})</div><div>ลงชื่อ.......................................ผู้อนุมัติ<br>(${esc(r.approver)||'.......................................'})</div><div>ลงชื่อ.......................................ผู้จ่าย<br>(.......................................)</div><div>ลงชื่อ.......................................ผู้รับ<br>(.......................................)</div></div>`}
+
+/* ---------- สต็อกคลังกลาง ---------- */
+VIEWS.stock=()=>{
+  const S=UI.st;const drugs=stockDrugs();const val=DB.Lots.reduce((s,l)=>s+num(l.qty)*num(l.cost),0);
+  const stCount=n=>drugs.filter(d=>drugStatus(d)[0]===n).length;
+  const live=DB.Lots.filter(l=>num(l.qty)>0);const bc=b=>live.filter(l=>bucketOf(l.exp)===b).length;
+  const bx=(b,l,ic2,sub,bg,c)=>`<div class="kpi click ${S.exp===b?'sel':''}" style="background:${bg};border-color:${c}40" onclick="UI.st.exp=UI.st.exp==='${b}'?'all':'${b}';UI.st.page=1;UI.st.tab='cur';render()"><div style="display:flex;justify-content:space-between;color:${c};font-weight:700;font-size:13px">${ic(ic2,14)} ${l}<span class="bd" style="background:#fff8;color:${c}">${sub}</span></div><div class="v" style="color:${c};font-size:20px">${bc(b)} <span style="font-size:12px;font-family:inherit;color:#475569">รายการ</span></div></div>`;
+  return head('package','บริหารคลังสินค้าเวชภัณฑ์ (Central Stock)','ตรวจสอบยอดคงคลังกลาง ประวัติการนำเข้าและเบิกออกของคลังยาใหญ่',`<button class="btn btn-o" onclick="reload()">${ic('refresh-cw')} รีเฟรช</button>`)+
+  `<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:14px">
+   <div class="kpi" style="border-color:#93c5fd;background:#eff6ff"><div class="t">รายการยาทั้งหมด</div><div class="v">${drugs.length}</div></div>
+   <div class="kpi" style="background:#f0fdf4"><div class="t">มูลค่าคงคลังรวม <span class="bd bd-g" style="float:right">THB</span></div><div class="v" style="color:#047857">${baht(val)}</div></div>
+   <div class="kpi"><div class="t">สถานะปกติ</div><div class="v" style="color:#047857">${stCount('ปกติ')}</div></div>
+   <div class="kpi"><div class="t">ยาใกล้หมด (ต่ำกว่าเกณฑ์)</div><div class="v" style="color:#c2410c">${stCount('ต่ำกว่าเกณฑ์')}</div></div>
+   <div class="kpi"><div class="t">ยาหมดสต็อก</div><div class="v" style="color:#be123c">${stCount('หมดสต็อก')}</div></div></div>
+  <div class="card" style="margin-bottom:14px;padding:14px"><div style="font-weight:700;margin-bottom:10px;color:#92400e">${ic('clock',15)} การแจ้งเตือนวันหมดอายุของยาในคลัง (Expiry Monitoring) <span style="font-weight:400;color:#64748b;font-size:12.5px">(นับรายล็อต · คลิกเพื่อกรอง)</span></div>
+   <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">${bx('x','หมดอายุแล้ว','circle-alert','0 วัน','#fff1f2','#be123c')}${bx('30','ใน 1 เดือน','triangle-alert','≤ 30 วัน','#fff7ed','#c2410c')}${bx('90','ใน 3 เดือน','clock','≤ 90 วัน','#fefce8','#a16207')}${bx('180','ใน 6 เดือน','clock','≤ 180 วัน','#eff6ff','#1d4ed8')}${bx('safe','ปลอดภัย','circle-check','> 6 เดือน','#f0fdf4','#047857')}</div></div>
+  <div class="card" style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+   <div class="seg"><button class="${S.tab==='cur'?'on':''}" onclick="UI.st.tab='cur';render()">${ic('package')} คงคลังปัจจุบัน</button><button class="${S.tab==='led'?'on':''}" onclick="UI.st.tab='led';render()">${ic('calendar')} ประวัติรับ-จ่าย (Ledger)</button></div>
+   ${S.tab==='cur'?`<input class="inp" id="stq" style="width:230px" placeholder="ค้นหารหัสยา, ชื่อยา, TMT, เลขล็อต" value="${esc(S.q)}" oninput="UI.st.q=this.value;UI.st.page=1;rr()">
+   <select class="inp" style="width:auto" onchange="UI.st.sort=this.value;render()">${[['upd','เรียง: อัปเดตล่าสุด'],['exp','เรียง: หมดอายุก่อน'],['name','เรียง: ชื่อยา'],['val','เรียง: มูลค่าสูงสุด']].map(([v,l])=>`<option value="${v}" ${S.sort===v?'selected':''}>${l}</option>`).join('')}</select>
+   <select class="inp" style="width:auto" onchange="UI.st.exp=this.value;UI.st.page=1;render()">${[['all','วันหมดอายุ: ทั้งหมด'],['x','หมดอายุแล้ว'],['30','≤ 30 วัน'],['90','31–90 วัน'],['90d','≤ 90 วัน (รวม)'],['180','91–180 วัน'],['safe','> 6 เดือน'],['low','ต่ำกว่าเกณฑ์/หมด']].map(([v,l])=>`<option value="${v}" ${S.exp===v?'selected':''}>${l}</option>`).join('')}</select>
+   <select class="inp" style="width:auto" onchange="UI.st.loc=this.value;UI.st.page=1;render()"><option value="all">สถานที่เก็บ: ทั้งหมด</option>${DB.Locations.map(l=>`<option value="${esc(l.code)}" ${S.loc===l.code?'selected':''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}</select>`
+   :`<input class="inp" id="stlq" style="width:260px" placeholder="ค้นหาชื่อยา, เลขเอกสาร, หน่วยงาน" value="${esc(S.lq)}" oninput="UI.st.lq=this.value;UI.st.lpage=1;rr()"><select class="inp" style="width:auto" onchange="UI.st.lt=this.value;UI.st.lpage=1;render()"><option value="ALL">ทุกประเภท</option>${Object.keys(TX).map(k=>`<option value="${k}" ${S.lt===k?'selected':''}>${TX[k][0]}</option>`).join('')}</select>`}
+  </div>${S.tab==='cur'?stockTable():ledgerTable()}`;
+};
+function stockTable(){const S=UI.st;const q=S.q.toLowerCase();
+  let rows=DB.Lots.filter(l=>num(l.qty)>0).map(l=>({l,d:M.drug[l.drug_id]||{}}));
+  stockDrugs().filter(d=>!(M.stock[d.id]>0)).forEach(d=>rows.push({l:null,d}));
+  rows=rows.filter(({l,d})=>{if(q&&![d.code,d.tmt,d.name,d.generic,l&&l.lot_no].join(' ').toLowerCase().includes(q))return false;
+    if(S.loc!=='all'&&(l?l.location:d.location)!==S.loc)return false;
+    if(S.exp==='low')return drugStatus(d)[0]!=='ปกติ';
+    if(S.exp!=='all'){if(!l)return false;const b=bucketOf(l.exp);if(S.exp==='90d')return['x','30','90'].includes(b);return b===S.exp}return true});
+  const sorters={upd:(a,b)=>String((b.l||{}).recv_date||'').localeCompare((a.l||{}).recv_date||''),exp:(a,b)=>String((a.l||{}).exp||'9').localeCompare((b.l||{}).exp||'9'),name:(a,b)=>String(a.d.name).localeCompare(b.d.name,'th'),val:(a,b)=>(b.l?num(b.l.qty)*num(b.l.cost):0)-(a.l?num(a.l.qty)*num(a.l.cost):0)};
+  rows.sort(sorters[S.sort]);const size=50,pg=rows.slice((S.page-1)*size,S.page*size);
+  return `<div class="card" style="padding:0"><div style="padding:10px 16px;font-size:13px;color:#475569;border-bottom:1px solid var(--line)">พบ <b>${rows.length}</b> รายการ (แสดงรายล็อต)</div><div style="overflow:auto"><table class="tbl"><thead><tr><th>รหัสยา / TMT</th><th>ชื่อยา</th><th>ล็อต</th><th>วันหมดอายุ</th><th class="r">ยอดคงเหลือ</th><th>หน่วยนับ</th><th class="r">มูลค่ารวม</th><th>ที่เก็บ</th><th class="c">สถานะสต็อก</th><th class="c">การจัดการ</th></tr></thead><tbody>
+  ${pg.map(({l,d})=>`<tr><td class="mono" style="font-size:12.5px"><b>${esc(d.code)}</b><div style="color:#94a3b8">${esc(d.tmt)}</div></td><td><b>${esc(d.name)}</b><div style="font-size:12px;color:#64748b">รวมทุกล็อต ${fmt(M.stock[d.id]||0)} ${esc(d.unit)}${num(d.min_stock)?' · ขั้นต่ำ '+fmt(d.min_stock):''}</div></td>
+   <td class="mono">${l?esc(l.lot_no):'-'}</td><td>${l?thd(l.exp)+'<br>'+expBadge(l.exp):'-'}</td><td class="r mono"><b>${l?fmt(l.qty):'0'}</b></td><td>${esc(d.unit)}</td><td class="r mono">${l?fmt(num(l.qty)*num(l.cost),2):'-'}</td><td>${l&&l.location?`<span class="code">${esc(l.location)}</span>`:'-'}</td><td class="c">${bd(drugStatus(d))}</td>
+   <td class="c" style="white-space:nowrap">${l?`<button class="ib" title="ปรับปรุงยอด/ตัดจำหน่าย" onclick="adjForm('${l.id}')">${ic('sliders-horizontal')}</button> <button class="ib" title="ย้ายที่เก็บ" onclick="moveLot('${l.id}')">${ic('map-pin')}</button> `:''}<button class="ib" title="Stock Card" onclick="UI.rep.tab='card';UI.rep.sel=['${d.id}'];go('reports')">${ic('file-text')}</button></td></tr>`).join('')||`<tr><td colspan="10">${emptyBox('package-open','ไม่พบรายการ')}</td></tr>`}
+  </tbody></table></div><div style="padding:0 16px 14px">${pager(rows.length,S.page,size,'stPage')}</div></div>`}
+function stPage(p){UI.st.page=p;render()}
+function ledgerTable(){const S=UI.st;const q=S.lq.toLowerCase();
+  const rows=DB.Txns.filter(t=>(S.lt==='ALL'||t.type===S.lt)&&(!q||[dname(t.drug_id),(M.drug[t.drug_id]||{}).code,t.doc_no,t.dept,t.lot_no,t.user].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.date+b.ts).localeCompare(a.date+a.ts));
+  const size=50,pg=rows.slice((S.lpage-1)*size,S.lpage*size);
+  return `<div class="card" style="padding:0"><div style="overflow:auto"><table class="tbl"><thead><tr><th>วันที่</th><th>ประเภท</th><th>เลขที่เอกสาร</th><th>รายการ</th><th>ล็อต</th><th class="r">รับ</th><th class="r">จ่าย</th><th>หน่วย</th><th>รับจาก/จ่ายให้</th><th>ผู้บันทึก</th><th>หมายเหตุ</th></tr></thead><tbody>
+  ${pg.map(t=>`<tr><td>${thd(t.date)}</td><td>${bd(TX[t.type])}</td><td class="mono">${esc(t.doc_no)}</td><td>${esc(dname(t.drug_id))}</td><td class="mono">${esc(t.lot_no)}</td><td class="r mono" style="color:#047857">${num(t.qty_in)?fmt(t.qty_in):''}</td><td class="r mono" style="color:#b91c1c">${num(t.qty_out)?fmt(t.qty_out):''}</td><td>${esc(dunit(t.drug_id))}</td><td>${esc(t.dept)}</td><td>${esc(t.user)}</td><td style="font-size:12.5px">${esc(t.note)}</td></tr>`).join('')||`<tr><td colspan="11">${emptyBox('calendar','ยังไม่มีประวัติ')}</td></tr>`}
+  </tbody></table></div><div style="padding:0 16px 14px">${pager(rows.length,S.lpage,size,'ldPage')}</div></div>`}
+function ldPage(p){UI.st.lpage=p;render()}
+function adjForm(lotId){const l=DB.Lots.find(x=>x.id===lotId);const d=M.drug[l.drug_id]||{};
+  openModal({title:'ปรับปรุงยอด / ตัดจำหน่าย',body:`<p style="margin-top:0"><b>${esc(d.name)}</b><br>ล็อต ${esc(l.lot_no)} · หมดอายุ ${thd(l.exp)} · คงเหลือในระบบ <b>${fmt(l.qty)} ${esc(d.unit)}</b></p>
+   <div class="grid gap-3" style="grid-template-columns:1fr 1fr"><div><label class="l">ประเภท</label><select class="inp" id="adjK"><option value="count">ตรวจนับจริง (ระบุยอดที่นับได้)</option><option value="out">ตัดจำหน่าย (หมดอายุ/ชำรุด/สูญหาย)</option><option value="in">เพิ่มยอด (พบเกิน)</option></select></div><div><label class="l">จำนวน</label><input class="inp" id="adjQ" type="number" step="any" min="0"></div></div>
+   <div style="margin-top:12px"><label class="l">เหตุผล *</label><input class="inp" id="adjR" placeholder="เช่น ตรวจนับประจำเดือน / ยาหมดอายุส่งทำลาย"></div>`,
+   ok:()=>{const k=$('#adjK').value,q=num($('#adjQ').value),why=$('#adjR').value.trim();if(!why){toast('กรุณาระบุเหตุผล','err');return false}
+    let diff=k==='count'?q-num(l.qty):k==='out'?-q:q;if(!diff){toast('ไม่มีการเปลี่ยนแปลง','err');return false}
+    const B=Batch();const doc='ADJ-'+today().replace(/-/g,'');
+    if(diff<0)bOut(B,{lot_id:l.id,qty:-diff,type:'ADJUST',doc_no:doc,dept:k==='out'?'ตัดจำหน่าย':'ปรับปรุงยอด',note:why});
+    else{B.ops.push({t:'Lots',op:'inc',id:l.id,f:'qty',by:diff});B.ops.push({t:'Txns',op:'insert',row:txnRow({type:'ADJUST',doc_no:doc,drug_id:l.drug_id,lot_id:l.id,lot_no:l.lot_no,exp:l.exp,qty_in:diff,cost:l.cost,dept:'ปรับปรุงยอด',note:why})})}
+    bAudit(B,'ปรับปรุงยอด',d.code+' / '+l.lot_no,`${diff>0?'+':''}${diff} ${why}`);return commit(B.ops,'ปรับปรุงยอดแล้ว')}});
+}
+function moveLot(lotId){const l=DB.Lots.find(x=>x.id===lotId);openModal({title:'ย้ายที่เก็บ',body:`<p style="margin-top:0">${esc(dname(l.drug_id))} ล็อต ${esc(l.lot_no)}</p><label class="l">ที่เก็บใหม่</label><select class="inp" id="mvL">${locOptions(l.location)}</select>`,ok:()=>commit([{t:'Lots',op:'update',row:{id:l.id,location:$('#mvL').value}}],'ย้ายที่เก็บแล้ว')})}
+
+/* ---------- IoT ---------- */
+function sensorBadge(s){if(!s.last_ts)return '<span class="bd bd-s">ไม่มีข้อมูล</span>';const age=(Date.now()-new Date(s.last_ts).getTime())/6e4;if(age>90)return '<span class="bd bd-s">ขาดการเชื่อมต่อ</span>';
+  const t=num(s.last_t);const bad=(s.t_min!==''&&t<num(s.t_min))||(s.t_max!==''&&t>num(s.t_max));return bad?'<span class="bd bd-r">นอกช่วง</span>':'<span class="bd bd-g">ปกติ</span>'}
+VIEWS.iot=()=>{
+  const S=UI.iot;const sens=DB.Sensors;if(!S.sensor&&sens.length)S.sensor=sens[0].id;
+  const qb=(n,l)=>`<button class="chip" onclick="UI.iot.from=addDays(today(),-${n});UI.iot.to=today();render()">${l}</button>`;
+  const top=head('thermometer','ระบบเฝ้าระวังอุณหภูมิและความชื้น','IoT Environmental Telemetry & Alerts',`<div class="seg">${[['dash','layout-grid','Dashboard'],['report','file-text','Report'],['set','settings','Settings']].map(([k,i,l])=>`<button class="${S.tab===k?'on':''}" onclick="UI.iot.tab='${k}';render()">${ic(i)} ${l}</button>`).join('')}</div><button class="btn" onclick="sensorForm()">${ic('plus')} ลงทะเบียนอุปกรณ์</button>`);
+  const filt=`<div class="card" style="display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin-bottom:16px"><div style="min-width:220px"><label class="l">เลือกเซ็นเซอร์</label><select class="inp" onchange="UI.iot.sensor=this.value;render()">${sens.map(s=>`<option value="${s.id}" ${s.id===S.sensor?'selected':''}>${esc(s.name)}</option>`).join('')||'<option>เลือกรายการ...</option>'}</select></div>
+   <div><label class="l">เริ่มวันที่ ${qb(0,'วันนี้')} ${qb(2,'3 วัน')} ${qb(6,'7 วัน')} ${qb(29,'30 วัน')}</label><input class="inp" type="date" value="${S.from}" onchange="UI.iot.from=this.value;render()"></div><div><label class="l">ถึงวันที่</label><input class="inp" type="date" value="${S.to}" onchange="UI.iot.to=this.value;render()"></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-s" onclick="iotExcel()">${ic('download')} ส่งออก Excel</button><button class="btn btn-o btn-s" onclick="iotPrintLog()">${ic('printer')} พิมพ์แบบบันทึกตู้เย็น</button><button class="btn btn-o btn-s" style="color:#2563eb;border-color:#93c5fd" onclick="iotPrintChart()">${ic('printer')} พิมพ์กราฟสถิติ</button></div></div>`;
+  if(S.tab==='set')return top+iotSettings();
+  if(!sens.length)return top+filt+`<div class="card">${emptyBox('cpu','ไม่พบอุปกรณ์ที่ลงทะเบียน','กรุณาลงทะเบียนอุปกรณ์ใหม่เพื่อเริ่มการตรวจสอบสัญญาณชีพและอุณหภูมิ')}<div class="c" style="margin-top:-20px;padding-bottom:20px"><button class="btn" onclick="sensorForm()">${ic('plus')} ลงทะเบียนตอนนี้</button></div></div>`;
+  const s=sens.find(x=>x.id===S.sensor)||sens[0];const data=S.data||[];
+  const ts=data.map(r=>num(r.temp)).filter((v,i)=>data[i].temp!=='');const hs=data.map(r=>num(r.hum)).filter((v,i)=>data[i].hum!=='');
+  const st=a=>a.length?{min:Math.min(...a),max:Math.max(...a),avg:a.reduce((x,y)=>x+y,0)/a.length}:null;const T=st(ts),H=st(hs);
+  const exc=data.filter(r=>r.temp!==''&&((s.t_min!==''&&num(r.temp)<num(s.t_min))||(s.t_max!==''&&num(r.temp)>num(s.t_max)))).length;
+  if(S.tab==='report')return top+filt+`<div class="card" style="padding:0"><div style="padding:12px 16px;border-bottom:1px solid var(--line)"><b>${esc(s.name)}</b> · ${data.length} ค่า · นอกช่วง ${exc} ครั้ง</div><div style="overflow:auto;max-height:600px"><table class="tbl tbl-sm"><thead><tr><th>วันเวลา</th><th class="r">อุณหภูมิ (°C)</th><th class="r">ความชื้น (%)</th><th class="c">สถานะ</th></tr></thead><tbody>${data.slice().reverse().slice(0,2000).map(r=>{const bad=r.temp!==''&&((s.t_min!==''&&num(r.temp)<num(s.t_min))||(s.t_max!==''&&num(r.temp)>num(s.t_max)));return `<tr><td>${thd(r.ts)} ${String(r.ts).slice(11,16)}</td><td class="r mono">${r.temp===''?'-':fmt(r.temp,1)}</td><td class="r mono">${r.hum===''?'-':fmt(r.hum,0)}</td><td class="c">${bad?'<span class="bd bd-r">นอกช่วง</span>':'<span class="bd bd-g">ปกติ</span>'}</td></tr>`}).join('')||`<tr><td colspan="4">${emptyBox('loader',S.data?'ไม่มีข้อมูลในช่วงนี้':'กำลังโหลด...')}</td></tr>`}</tbody></table></div></div>`;
+  const kc=(l,v,c,sub)=>`<div class="kpi"><div class="t">${l}</div><div class="v" style="color:${c}">${v}</div><div style="font-size:12px;color:#64748b">${sub||''}</div></div>`;
+  return top+`<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-bottom:16px">${sens.map(x=>`<div class="kpi click ${x.id===s.id?'sel':''}" onclick="UI.iot.sensor='${x.id}';render()"><div style="display:flex;justify-content:space-between"><div class="t">${esc(x.name)}</div>${sensorBadge(x)}</div><div class="v">${x.last_t!==''&&x.last_t!=null?fmt(x.last_t,1)+'°C':'-'} <span style="font-size:14px;color:#0284c7">${x.last_h!==''&&x.last_h!=null?fmt(x.last_h,0)+'%':''}</span></div><div style="font-size:12px;color:#64748b">ช่วงปกติ ${esc(x.t_min)}–${esc(x.t_max)} °C · ${x.last_ts?'อัปเดต '+thd(x.last_ts)+' '+String(x.last_ts).slice(11,16):'ยังไม่มีข้อมูล'}</div></div>`).join('')}</div>`+filt+
+  `<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px">${kc('อุณหภูมิต่ำสุด',T?fmt(T.min,1)+'°C':'-','#0369a1')}${kc('อุณหภูมิสูงสุด',T?fmt(T.max,1)+'°C':'-','#c2410c')}${kc('อุณหภูมิเฉลี่ย',T?fmt(T.avg,1)+'°C':'-','#047857')}${kc('ความชื้นเฉลี่ย',H?fmt(H.avg,0)+'%':'-','#0284c7',H?`ต่ำสุด ${fmt(H.min,0)}% · สูงสุด ${fmt(H.max,0)}%`:'')}${kc('ออกนอกช่วง',exc+' ครั้ง',exc?'#be123c':'#047857',`จาก ${data.length} ค่า`)}</div>
+  <div class="card"><div style="font-weight:700;margin-bottom:8px">${esc(s.name)} — ${thd(S.from)} ถึง ${thd(S.to)}</div><div style="height:360px"><canvas id="iotChart"></canvas></div>${S.data?'':'<div class="c" style="color:#64748b">กำลังโหลดข้อมูล...</div>'}</div>`;
+};
+async function iotAfter(){const S=UI.iot;if(S.tab==='set'||!S.sensor)return;const key=S.sensor+'|'+S.from+'|'+S.to;
+  if(S.dkey!==key){S.dkey=key;S.data=null;try{const d=await API.call('readings',{sensor_id:S.sensor,from:S.from,to:S.to});if(S.dkey===key){S.data=d.sort((a,b)=>String(a.ts).localeCompare(b.ts));render()}}catch(e){toast(e.message,'err')}return}
+  drawChart('iotChart')}
+function drawChart(cid,anim=true){const S=UI.iot;const cv=document.getElementById(cid);if(!cv||!window.Chart||!S.data)return null;const s=DB.Sensors.find(x=>x.id===S.sensor)||{};
+  if(chartObj&&cid==='iotChart'){chartObj.destroy();chartObj=null}
+  const lab=S.data.map(r=>{const p=String(r.ts);return p.slice(8,10)+'/'+p.slice(5,7)+' '+p.slice(11,16)});const line=v=>S.data.map(()=>v===''||v==null?null:num(v));
+  const ch=new Chart(cv,{type:'line',data:{labels:lab,datasets:[{label:'อุณหภูมิ (°C)',data:S.data.map(r=>r.temp===''?null:num(r.temp)),borderColor:'#dc2626',backgroundColor:'#dc262620',tension:.3,pointRadius:0,borderWidth:2,yAxisID:'y'},{label:'ความชื้น (%)',data:S.data.map(r=>r.hum===''?null:num(r.hum)),borderColor:'#0284c7',tension:.3,pointRadius:0,borderWidth:1.5,yAxisID:'y1'},{label:'ขีดต่ำสุด',data:line(s.t_min),borderColor:'#f59e0b',borderDash:[6,4],pointRadius:0,borderWidth:1.5,yAxisID:'y'},{label:'ขีดสูงสุด',data:line(s.t_max),borderColor:'#f59e0b',borderDash:[6,4],pointRadius:0,borderWidth:1.5,yAxisID:'y'}]},
+   options:{animation:anim,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{font:{family:'IBM Plex Sans Thai'}}}},scales:{x:{ticks:{maxTicksLimit:10}},y:{title:{display:true,text:'°C'}},y1:{position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'%RH'}}}}});
+  if(cid==='iotChart')chartObj=ch;return ch}
+function iotSettings(){const ik=M.set.iot_key||'(ดูในชีต Settings: iot_key)';const url=CFG.api||'https://script.google.com/macros/s/xxxx/exec';
+  return `<div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))"><div class="card"><b>อุปกรณ์ที่ลงทะเบียน (${DB.Sensors.length})</b><div class="tw" style="margin-top:12px"><table class="tbl tbl-sm"><thead><tr><th>รหัส</th><th>ชื่อ</th><th>ช่วงอุณหภูมิ</th><th>ช่วงความชื้น</th><th class="c">จัดการ</th></tr></thead><tbody>${DB.Sensors.map(s=>`<tr><td class="mono">${esc(s.code)}</td><td>${esc(s.name)}<div style="font-size:12px;color:#64748b">${esc(s.location)}</div></td><td>${esc(s.t_min)}–${esc(s.t_max)} °C</td><td>${esc(s.h_min)}–${esc(s.h_max)} %</td><td class="c" style="white-space:nowrap"><button class="ib" onclick="sensorForm('${s.id}')">${ic('pencil')}</button> <button class="ib r" onclick="delSensor('${s.id}')">${ic('trash-2')}</button></td></tr>`).join('')||`<tr><td colspan="5" class="c" style="color:#94a3b8">ยังไม่มีอุปกรณ์</td></tr>`}</tbody></table></div>
+   <div style="margin-top:16px"><b>แจ้งเตือน Telegram เมื่ออุณหภูมิออกนอกช่วง</b><p style="font-size:12.5px;color:#64748b;margin:4px 0 8px">ใส่ Bot Token และ Chat ID (บันทึกลงชีต Settings — ระบบจะไม่แสดง token กลับมา)</p><div class="grid gap-2" style="grid-template-columns:1fr 1fr auto"><input class="inp" id="tgT" placeholder="${esc(M.set.tg_token||'Bot Token')}"><input class="inp" id="tgC" placeholder="Chat ID" value="${esc(M.set.tg_chat||'')}"><button class="btn" onclick="saveTg()">บันทึก</button></div></div></div>
+  <div class="card"><b>วิธีให้อุปกรณ์ส่งข้อมูลเข้าระบบ</b><p style="font-size:13px;color:#475569">อุปกรณ์ (ESP32 + DHT22/DS18B20 หรือ SHT31) ส่งค่า HTTP POST มาที่ URL ของ Apps Script ทุก 5–15 นาที</p>
+  <div style="font-size:12.5px"><b>URL:</b> <code style="word-break:break-all">${esc(url)}</code><br><b>iot_key:</b> <code>${esc(ik)}</code></div>
+  <pre style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;font-size:12px;overflow:auto">POST (Content-Type: text/plain)
+{"action":"iot","key":"${esc(ik)}","sensor":"รหัสเซ็นเซอร์","temp":5.2,"hum":61}
+
+หรือ GET:
+${esc(url)}?action=iot&key=${esc(ik)}&sensor=FRIDGE01&t=5.2&h=61</pre>
+  <details><summary style="cursor:pointer;font-weight:600">ตัวอย่างโค้ด ESP32 (Arduino)</summary><pre style="background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;font-size:11.5px;overflow:auto">#include &lt;WiFi.h&gt;
+#include &lt;HTTPClient.h&gt;
+#include &lt;DHT.h&gt;
+DHT dht(4, DHT22);
+const char* URL = "${esc(url)}";
+void setup(){ WiFi.begin("WIFI_NAME","WIFI_PASS"); dht.begin(); }
+void loop(){
+  float t = dht.readTemperature(), h = dht.readHumidity();
+  if (WiFi.status()==WL_CONNECTED && !isnan(t)) {
+    HTTPClient http; http.begin(String(URL) + "?action=iot&amp;key=${esc(ik)}&amp;sensor=FRIDGE01&amp;t=" + String(t,1) + "&amp;h=" + String(h,0));
+    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS); http.GET(); http.end();
+  }
+  delay(10UL*60*1000); // ทุก 10 นาที
+}</pre></details></div></div>`}
+function setOp(k,v){return{t:'Settings',op:DB.Settings.some(s=>s.id===k)?'update':'insert',row:{id:k,value:v}}}
+function saveTg(){const ops=[];const t=$('#tgT').value.trim();if(t)ops.push(setOp('tg_token',t));ops.push(setOp('tg_chat',$('#tgC').value.trim()));
+  commit(ops,'บันทึกการแจ้งเตือนแล้ว').then(ok=>{const r=DB.Settings.find(s=>s.id==='tg_token');if(ok&&r&&r.value)r.value='(ตั้งค่าแล้ว)';render()})}
+function sensorForm(id){const s=id?DB.Sensors.find(x=>x.id===id):{code:'SENSOR'+String(DB.Sensors.length+1).padStart(2,'0'),t_min:'2',t_max:'8',h_min:'',h_max:'',active:'1'};
+  const f=(k,lb,t='text')=>`<div><label class="l">${lb}</label><input class="inp" id="sf_${k}" type="${t}" step="any" value="${esc(s[k]??'')}"></div>`;
+  openModal({title:id?'แก้ไขอุปกรณ์':'ลงทะเบียนอุปกรณ์ IoT',size:'m',body:`<div class="grid gap-3" style="grid-template-columns:1fr 1fr">${f('code','รหัสเซ็นเซอร์ (ใช้ในอุปกรณ์) *')}${f('name','ชื่อ (เช่น ตู้เย็นวัคซีน B1) *')}
+   <div><label class="l">ติดตั้งที่</label><select class="inp" id="sf_location">${locOptions(s.location)}</select></div><div><label class="l">สถานะ</label><select class="inp" id="sf_active"><option value="1">ใช้งาน</option><option value="0" ${s.active==='0'?'selected':''}>ปิด</option></select></div>
+   ${f('t_min','อุณหภูมิต่ำสุดที่ยอมรับ (°C)','number')}${f('t_max','อุณหภูมิสูงสุดที่ยอมรับ (°C)','number')}${f('h_min','ความชื้นต่ำสุด (%)','number')}${f('h_max','ความชื้นสูงสุด (%)','number')}</div>
+   <p style="font-size:12.5px;color:#64748b;margin-bottom:0">แนะนำ: ตู้เย็นวัคซีน 2–8 °C · ห้องเก็บยาไม่เกิน 25–30 °C ความชื้นไม่เกิน 70%</p>`,
+   ok:()=>{const r={id:id||uid('S')};['code','name','location','active','t_min','t_max','h_min','h_max'].forEach(k=>r[k]=$('#sf_'+k).value.trim());if(!r.code||!r.name){toast('กรุณากรอกรหัสและชื่อ','err');return false}
+    if(DB.Sensors.some(x=>x.code===r.code&&x.id!==r.id)){toast('รหัสซ้ำ','err');return false}if(!id){r.last_ts='';r.last_t='';r.last_h=''}UI.iot.sensor=r.id;UI.iot.dkey='';return commit([{t:'Sensors',op:id?'update':'insert',row:r}])}})}
+function delSensor(id){const s=DB.Sensors.find(x=>x.id===id);confirmBox('ลบอุปกรณ์',`ลบ "${esc(s.name)}" ? (ข้อมูลค่าที่วัดได้เดิมยังอยู่ในชีต Readings)`,()=>{UI.iot.sensor='';return commit([{t:'Sensors',op:'delete',id}],'ลบแล้ว')},'ลบ')}
+function iotExcel(){const S=UI.iot;if(!S.data||!S.data.length)return toast('ไม่มีข้อมูล','err');const s=DB.Sensors.find(x=>x.id===S.sensor);
+  const ws=XLSX.utils.aoa_to_sheet([['วันเวลา','อุณหภูมิ (°C)','ความชื้น (%)'],...S.data.map(r=>[String(r.ts).replace('T',' '),r.temp===''?'':num(r.temp),r.hum===''?'':num(r.hum)])]);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Readings');XLSX.writeFile(wb,`IoT_${s.code}_${S.from}_${S.to}.xlsx`)}
+function iotPrintLog(){const S=UI.iot;const s=DB.Sensors.find(x=>x.id===S.sensor);if(!s||!S.data)return toast('ไม่มีข้อมูล','err');
+  const days=[];for(let d=S.from;d<=S.to;d=addDays(d,1))days.push(d);
+  const near=(arr,h)=>{let b=null,bd2=1e9;arr.forEach(r=>{const m=num(String(r.ts).slice(11,13))*60+num(String(r.ts).slice(14,16));const df=Math.abs(m-h*60);if(df<bd2&&df<=90){bd2=df;b=r}});return b};
+  const rows=days.map(d=>{const a=S.data.filter(r=>String(r.ts).slice(0,10)===d&&r.temp!=='');const am=near(a,8),pm=near(a,16);const t=a.map(r=>num(r.temp));const bad=a.some(r=>(s.t_min!==''&&num(r.temp)<num(s.t_min))||(s.t_max!==''&&num(r.temp)>num(s.t_max)));
+   return `<tr><td class="c">${thd(d)}</td><td class="c">${am?String(am.ts).slice(11,16):''}</td><td class="c">${am?fmt(am.temp,1):''}</td><td class="c">${pm?String(pm.ts).slice(11,16):''}</td><td class="c">${pm?fmt(pm.temp,1):''}</td><td class="c">${t.length?fmt(Math.min(...t),1):''}</td><td class="c">${t.length?fmt(Math.max(...t),1):''}</td><td class="c">${bad?'ผิดปกติ':t.length?'ปกติ':'ไม่มีข้อมูล'}</td><td></td><td></td></tr>`}).join('');
+  printHTML(`<h2>แบบบันทึกอุณหภูมิตู้เย็นเก็บวัคซีน/ยา</h2><div class="sub">${esc(M.set.org_name||'')}</div><div class="hdr"><span>ชื่อตู้: <b>${esc(s.name)}</b> (${esc(s.code)})</span><span>ช่วงอุณหภูมิที่กำหนด ${esc(s.t_min)}–${esc(s.t_max)} °C</span><span>ระหว่างวันที่ ${thd(S.from,1)} ถึง ${thd(S.to,1)}</span></div>
+   <table><thead><tr><th rowspan="2">วันที่</th><th colspan="2">เช้า (~08:00)</th><th colspan="2">บ่าย (~16:00)</th><th rowspan="2">ต่ำสุด</th><th rowspan="2">สูงสุด</th><th rowspan="2">สถานะ</th><th rowspan="2">การแก้ไข</th><th rowspan="2">ผู้ตรวจ</th></tr><tr><th>เวลา</th><th>°C</th><th>เวลา</th><th>°C</th></tr></thead><tbody>${rows}</tbody></table>
+   <p style="font-size:12px">ข้อมูลจากเซ็นเซอร์อัตโนมัติ (IoT) · ค่าที่ใกล้เวลา 08:00 และ 16:00 ที่สุด (±90 นาที)</p><div class="sig"><div>ลงชื่อ.......................................ผู้รับผิดชอบ</div><div>ลงชื่อ.......................................ผู้ตรวจสอบ</div></div>`)}
+async function iotPrintChart(){const S=UI.iot;const s=DB.Sensors.find(x=>x.id===S.sensor);if(!s||!S.data)return toast('ไม่มีข้อมูล','err');
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;width:1000px;height:420px';box.innerHTML='<canvas id="pc"></canvas>';document.body.appendChild(box);
+  const ch=drawChart('pc',false);await new Promise(r=>setTimeout(r,200));const img=ch.toBase64Image();ch.destroy();box.remove();
+  const t=S.data.filter(r=>r.temp!=='').map(r=>num(r.temp));
+  printHTML(`<h2>กราฟสถิติอุณหภูมิและความชื้น</h2><div class="sub">${esc(s.name)} · ${thd(S.from,1)} – ${thd(S.to,1)}</div><img src="${img}" style="width:100%"><table><tr><th>จำนวนค่า</th><th>ต่ำสุด</th><th>สูงสุด</th><th>เฉลี่ย</th><th>ช่วงที่กำหนด</th></tr><tr><td class="c">${t.length}</td><td class="c">${t.length?fmt(Math.min(...t),1):'-'} °C</td><td class="c">${t.length?fmt(Math.max(...t),1):'-'} °C</td><td class="c">${t.length?fmt(t.reduce((a,b)=>a+b,0)/t.length,1):'-'} °C</td><td class="c">${esc(s.t_min)}–${esc(s.t_max)} °C</td></tr></table>`,true)}
+
+/* ---------- พิมพ์รายงาน ---------- */
+const REPS=[['req','ใบเบิก/ใบจ่ายเวชภัณฑ์'],['card','Stock Card (การ์ดคุมยา)'],['acc','บัญชีเวชภัณฑ์ (พ.ด. 4)'],['remain','เวชภัณฑ์คงเหลือ (อปท.-วส.)'],['sum','สรุปเวชภัณฑ์คงเหลือ'],['m8','รายงานประจำเดือน (8 คอลัมน์)'],['m16','รายงานประจำเดือน (16 คอลัมน์)'],['recv','รายงานรับเวชภัณฑ์'],['issue','รายงานจ่ายเวชภัณฑ์']];
+VIEWS.reports=()=>{
+  const S=UI.rep;const q=S.dq.toLowerCase();const dl=stockDrugs().filter(d=>!q||(d.code+' '+d.name).toLowerCase().includes(q));
+  const html=buildReport();
+  return `${isDemo()?head('file-text','','').split('<div class="ph">')[0]:''}<div class="ph"><div><span class="bd bd-g" style="font-size:12.5px">M06 · คลังยาและเวชภัณฑ์</span> <b>ปีงบประมาณ พ.ศ. ${fyOf(S.to||today())}</b><h1 style="margin-top:6px;font-size:18px">${ic('book-open',20)} รายงานคลังยาและเวชภัณฑ์ (Medical Warehouse Reports)</h1><p>ระบบพิมพ์รายงานและแบบฟอร์มควบคุมคลังยาและเวชภัณฑ์ทางการแพทย์ 4 หมวดหมู่ (${esc(M.set.org_name||'')})</p></div>
+  <div style="display:flex;gap:8px"><button class="btn btn-gh" onclick="repExcel()">${ic('file-spreadsheet')} ส่งออก Excel</button><button class="btn btn-t" onclick="printHTML(buildReport(),['m16','acc'].includes(UI.rep.tab))">${ic('printer')} พิมพ์ข้อมูล (Print)</button></div></div>
+  <div class="card" style="padding:10px;margin-bottom:14px"><div class="seg" style="background:transparent">${REPS.map(([k,l])=>`<button class="${S.tab===k?'on':''}" style="${S.tab===k?'':'background:#f1f5f9'}" onclick="UI.rep.tab='${k}';render()">${l}</button>`).join('')}</div></div>
+  <div class="card" style="margin-bottom:16px"><div style="font-weight:700;color:#166534;margin-bottom:12px">${ic('filter',15)} กำหนดเงื่อนไขและข้อมูลเอกสาร</div>
+  <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(270px,1fr))">
+   <div class="card" style="padding:14px"><b style="font-size:13.5px">${S.tab==='req'?'เลือกใบเบิก':'กำหนดช่วงเวลา & รูปแบบ'}</b>
+    ${S.tab==='req'?`<select class="inp" style="margin-top:10px" onchange="UI.rep.req=this.value;render()"><option value="">- เลือกเลขที่ใบเบิก -</option>${DB.Reqs.slice().sort((a,b)=>String(b.req_no).localeCompare(a.req_no)).map(r=>`<option value="${r.id}" ${S.req===r.id?'selected':''}>${esc(r.req_no)} · ${esc(r.dept)} · ${RQ_ST[r.status][0]}</option>`).join('')}</select>`
+    :`<div style="margin-top:10px"><label class="l">${['remain'].includes(S.tab)?'(ไม่ใช้)':'วันที่เริ่มต้น (ยอดยกมา)'}</label><input class="inp" type="date" value="${S.from}" onchange="UI.rep.from=this.value;render()"></div><div style="margin-top:10px"><label class="l">${S.tab==='remain'?'ยอดคงเหลือ ณ วันที่':'ถึงวันที่'}</label><input class="inp" type="date" value="${S.to}" onchange="UI.rep.to=this.value;render()"></div>
+    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="chip" onclick="repMonth(0)">เดือนนี้</button><button class="chip" onclick="repMonth(-1)">เดือนก่อน</button><button class="chip" onclick="UI.rep.from=fyRange(fyOf(today()))[0];UI.rep.to=today();render()">ปีงบนี้</button></div>`}</div>
+   <div class="card" style="padding:14px;${S.tab==='req'?'opacity:.5;pointer-events:none':''}"><div style="display:flex;justify-content:space-between"><b style="font-size:13.5px">เลือกเวชภัณฑ์ / ยา ${['card','acc'].includes(S.tab)?'':'<span style="font-weight:400;font-size:12px;color:#64748b">(ไม่เลือก = ทั้งหมด)</span>'}</b><span style="font-size:12.5px"><a style="color:#166534;cursor:pointer;font-weight:600" onclick="UI.rep.sel=stockDrugs().filter(d=>{const q=UI.rep.dq.toLowerCase();return !q||(d.code+' '+d.name).toLowerCase().includes(q)}).map(d=>d.id);render()">เลือกทั้งหมด</a> · <a style="color:#64748b;cursor:pointer" onclick="UI.rep.sel=[];render()">ล้าง</a></span></div>
+    <input class="inp inp-s" id="repq" style="margin:8px 0" placeholder="ค้นหารหัส หรือชื่อเวชภัณฑ์..." value="${esc(S.dq)}" oninput="UI.rep.dq=this.value;rr()">
+    <div class="dlist">${dl.map(d=>`<label><input type="checkbox" ${S.sel.includes(d.id)?'checked':''} onchange="repSel('${d.id}',this.checked)"> <span class="mono" style="font-size:12px">${esc(d.code)}</span> ${esc(d.name)}</label>`).join('')||'<div class="c" style="padding:14px;color:#94a3b8">ไม่พบรายการเวชภัณฑ์</div>'}</div><div style="font-size:12px;color:#64748b;margin-top:6px">เลือกแล้ว ${S.sel.length} รายการ</div></div>
+   <div class="card" style="padding:14px"><b style="font-size:13.5px">ปรับแต่งรายละเอียดเอกสาร</b><div style="margin-top:10px"><label class="l">ส่วนราชการ</label><input class="inp" value="${esc(S.gov)}" onchange="UI.rep.gov=this.value;render()"></div>
+    <div class="grid gap-3" style="grid-template-columns:2fr 1fr;margin-top:10px"><div><label class="l">ที่เก็บ / คลัง</label><input class="inp" value="${esc(S.store)}" onchange="UI.rep.store=this.value;render()"></div><div><label class="l">หน้า</label><input class="inp" value="${esc(S.pg)}" onchange="UI.rep.pg=this.value;render()"></div></div></div>
+  </div></div>
+  <div class="paperwrap"><div class="paper" id="paper">${html}</div></div>`;
+};
+function repSel(id,on){const s=UI.rep.sel;const i=s.indexOf(id);if(on&&i<0)s.push(id);if(!on&&i>=0)s.splice(i,1);rr()}
+function repMonth(off){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+off);const f=iso(d);const e=new Date(d.getFullYear(),d.getMonth()+1,0);UI.rep.from=f;UI.rep.to=off===0?today():iso(e);render()}
+function repHead(title,period=true){const S=UI.rep;return `<h2>${title}</h2><div class="hdr"><span>ส่วนราชการ ${esc(S.gov)}</span><span>หน่วยงาน ${esc(M.set.org_name||'')}</span><span>ที่เก็บ/คลัง ${esc(S.store)}</span><span>หน้า ${esc(S.pg)}</span></div>${period?`<div class="sub">${S.tab==='remain'?'ณ วันที่ '+thd(S.to,1):'ระหว่างวันที่ '+thd(S.from,1)+' ถึงวันที่ '+thd(S.to,1)}</div>`:''}`}
+function aggregate(from,to,ids){const A={};const want=ids&&ids.length?new Set(ids):null;
+  DB.Txns.forEach(t=>{if(want&&!want.has(t.drug_id))return;const a=A[t.drug_id]||(A[t.drug_id]={oq:0,ov:0,iq:0,iv:0,xq:0,xv:0});const c=num(t.cost),i=num(t.qty_in),o=num(t.qty_out);
+   if(String(t.date)<from||(t.type==='OPENING'&&String(t.date)<=to)){a.oq+=i-o;a.ov+=(i-o)*c}else if(String(t.date)<=to){a.iq+=i;a.iv+=i*c;a.xq+=o;a.xv+=o*c}});
+  Object.values(A).forEach(a=>{a.cq=a.oq+a.iq-a.xq;a.cv=a.ov+a.iv-a.xv});return A}
+const repDrugs=()=>{const S=UI.rep;const all=stockDrugs();return(S.sel.length?all.filter(d=>S.sel.includes(d.id)):all).sort((a,b)=>String(a.code).localeCompare(b.code))};
+const f2=n=>num(n)?fmt(n,2):'-';const f0=n=>num(n)?fmt(n):'-';
+function buildReport(){const S=UI.rep;const F=S.from,T=S.to;
+  if(S.tab==='req'){const r=DB.Reqs.find(x=>x.id===S.req);return r?reqPaper(r):`<div class="empty">${ic('file-text')}<div>กรุณาเลือกเลขที่ใบเบิก</div></div>`}
+  if(S.tab==='card'||S.tab==='acc'){const ds=S.sel.map(id=>M.drug[id]).filter(Boolean);if(!ds.length)return `<div class="empty">${ic('mouse-pointer-click')}<div>กรุณาเลือกเวชภัณฑ์ / ยา ที่ต้องการพิมพ์ ${S.tab==='card'?'Stock Card':'บัญชีเวชภัณฑ์'}</div></div>`;
+    return ds.map(d=>{const tx=DB.Txns.filter(t=>t.drug_id===d.id).sort((a,b)=>String(a.date+a.ts).localeCompare(b.date+b.ts));let bq=0,bv=0;tx.filter(t=>String(t.date)<F).forEach(t=>{const n=num(t.qty_in)-num(t.qty_out);bq+=n;bv+=n*num(t.cost)});
+     const rows=tx.filter(t=>String(t.date)>=F&&String(t.date)<=T).map(t=>{const i=num(t.qty_in),o=num(t.qty_out),c=num(t.cost);bq+=i-o;bv+=(i-o)*c;
+      return S.tab==='card'?`<tr><td class="c">${thd(t.date)}</td><td>${esc(t.doc_no)}</td><td>${esc(t.dept)}</td><td>${esc(t.lot_no)}</td><td class="c">${thd(t.exp)}</td><td class="r">${i?fmt(i):''}</td><td class="r">${o?fmt(o):''}</td><td class="r">${fmt(bq)}</td><td style="font-size:11px">${esc(t.note)}</td></tr>`
+      :`<tr><td class="c">${thd(t.date)}</td><td>${esc(t.doc_no)}</td><td>${esc(t.dept)}</td><td class="r">${fmt(c,2)}</td><td class="r">${i?fmt(i):''}</td><td class="r">${i?fmt(i*c,2):''}</td><td class="r">${o?fmt(o):''}</td><td class="r">${o?fmt(o*c,2):''}</td><td class="r">${fmt(bq)}</td><td class="r">${fmt(bv,2)}</td></tr>`}).join('');
+     let oq=0,ov=0;tx.filter(t=>String(t.date)<F).forEach(t=>{const n=num(t.qty_in)-num(t.qty_out);oq+=n;ov+=n*num(t.cost)});
+     const info=`<div class="hdr"><span>รหัส <b>${esc(d.code)}</b></span><span>ชื่อ/ขนาด <b>${esc(d.name)}</b> ${esc(d.generic)}</span><span>หน่วยนับ ${esc(d.unit)}</span><span>หมวด ${esc(d.category)}</span><span>ที่เก็บ ${esc(d.location)||'-'}</span><span>จำนวนอย่างต่ำ ${f0(d.min_stock)}</span><span>อย่างสูง ${f0(d.max_stock)}</span></div>`;
+     return `<div class="pb">${repHead(S.tab==='card'?'บัญชีคุมยาและเวชภัณฑ์ (Stock Card)':'บัญชีวัสดุ/เวชภัณฑ์ (พ.ด. 4)')}${info}<table><thead>${S.tab==='card'?`<tr><th>วัน เดือน ปี</th><th>เลขที่เอกสาร</th><th>รับจาก/จ่ายให้</th><th>เลขที่ล็อต</th><th>วันหมดอายุ</th><th>รับ</th><th>จ่าย</th><th>คงเหลือ</th><th>หมายเหตุ</th></tr></thead><tbody><tr><td class="c">${thd(F)}</td><td></td><td><b>ยอดยกมา</b></td><td></td><td></td><td></td><td></td><td class="r"><b>${fmt(oq)}</b></td><td></td></tr>`
+      :`<tr><th rowspan="2">วัน เดือน ปี</th><th rowspan="2">เลขที่เอกสาร</th><th rowspan="2">รับจาก/จ่ายให้</th><th rowspan="2">ราคา/หน่วย</th><th colspan="2">รับ</th><th colspan="2">จ่าย</th><th colspan="2">คงเหลือ</th></tr><tr><th>จำนวน</th><th>จำนวนเงิน</th><th>จำนวน</th><th>จำนวนเงิน</th><th>จำนวน</th><th>จำนวนเงิน</th></tr></thead><tbody><tr><td class="c">${thd(F)}</td><td></td><td><b>ยอดยกมา</b></td><td></td><td></td><td></td><td></td><td></td><td class="r"><b>${fmt(oq)}</b></td><td class="r"><b>${fmt(ov,2)}</b></td></tr>`}${rows}</tbody></table></div>`}).join('')}
+  if(S.tab==='remain'){const bal=lotBalancesAt(T);let i=0,tot=0;const ds=repDrugs();const body=ds.map(d=>{const lots=DB.Lots.filter(l=>l.drug_id===d.id&&(bal[l.id]||0)>0).sort((a,b)=>String(a.exp).localeCompare(b.exp));
+     return lots.map(l=>{const q=bal[l.id],v=q*num(l.cost);tot+=v;return `<tr><td class="c">${++i}</td><td>${esc(d.code)}</td><td>${esc(d.name)}</td><td class="c">${esc(d.unit)}</td><td>${esc(l.lot_no)}</td><td class="c">${thd(l.exp)}</td><td class="r">${fmt(q)}</td><td class="r">${fmt(l.cost,2)}</td><td class="r">${fmt(v,2)}</td><td class="c">${daysTo(l.exp)<0?'หมดอายุ':''}</td></tr>`}).join('')}).join('');
+    return repHead('รายงานเวชภัณฑ์คงเหลือ')+`<table><thead><tr><th>ลำดับ</th><th>รหัส</th><th>รายการ</th><th>หน่วย</th><th>เลขที่ล็อต</th><th>วันหมดอายุ</th><th>คงเหลือ</th><th>ราคา/หน่วย</th><th>มูลค่า</th><th>หมายเหตุ</th></tr></thead><tbody>${body||'<tr><td colspan="10" class="c">ไม่มียอดคงเหลือ</td></tr>'}<tr><td colspan="8" class="r"><b>รวมมูลค่าคงเหลือ</b></td><td class="r"><b>${fmt(tot,2)}</b></td><td></td></tr></tbody></table><div class="sig"><div>ลงชื่อ.......................................ผู้ตรวจนับ</div><div>ลงชื่อ.......................................เจ้าหน้าที่พัสดุ</div></div>`}
+  const A=aggregate(F,T,S.sel);const ds=repDrugs();
+  if(S.tab==='sum'){const cats=[...new Set([...CATS,...ds.map(d=>d.category||'อื่นๆ')])];const tt={n:0,ov:0,iv:0,xv:0,cv:0};
+    const body=cats.map((c,k)=>{const g=ds.filter(d=>(d.category||'อื่นๆ')===c);const s={n:g.length,ov:0,iv:0,xv:0,cv:0};g.forEach(d=>{const a=A[d.id];if(a){s.ov+=a.ov;s.iv+=a.iv;s.xv+=a.xv;s.cv+=a.cv}});Object.keys(tt).forEach(x=>tt[x]+=s[x]);
+     return `<tr><td class="c">${k+1}</td><td>${esc(c)}</td><td class="r">${s.n}</td><td class="r">${fmt(s.ov,2)}</td><td class="r">${fmt(s.iv,2)}</td><td class="r">${fmt(s.xv,2)}</td><td class="r">${fmt(s.cv,2)}</td></tr>`}).join('');
+    return repHead('สรุปมูลค่าเวชภัณฑ์คงเหลือ แยกตามหมวด')+`<table><thead><tr><th>ลำดับ</th><th>หมวด</th><th>จำนวนรายการ</th><th>ยกมา (บาท)</th><th>รับ (บาท)</th><th>จ่าย (บาท)</th><th>คงเหลือ (บาท)</th></tr></thead><tbody>${body}<tr><td colspan="2" class="r"><b>รวมทั้งสิ้น</b></td><td class="r"><b>${tt.n}</b></td><td class="r"><b>${fmt(tt.ov,2)}</b></td><td class="r"><b>${fmt(tt.iv,2)}</b></td><td class="r"><b>${fmt(tt.xv,2)}</b></td><td class="r"><b>${fmt(tt.cv,2)}</b></td></tr></tbody></table><div class="sig"><div>ลงชื่อ.......................................ผู้รายงาน</div><div>ลงชื่อ.......................................ผู้อำนวยการ รพ.สต.</div></div>`}
+  if(S.tab==='m8'||S.tab==='m16'){const z={oq:0,ov:0,iq:0,iv:0,xq:0,xv:0,cq:0,cv:0};let tv={...z};
+    const body=ds.map((d,k)=>{const a=A[d.id]||z;Object.keys(tv).forEach(x=>tv[x]+=a[x]);const pr=a.cq?a.cv/a.cq:num(d.price);
+     const ne=DB.Lots.filter(l=>l.drug_id===d.id&&num(l.qty)>0).map(l=>l.exp).sort()[0];
+     return S.tab==='m8'?`<tr><td class="c">${k+1}</td><td>${esc(d.code)}</td><td>${esc(d.name)}</td><td class="c">${esc(d.unit)}</td><td class="r">${f0(a.oq)}</td><td class="r">${f0(a.iq)}</td><td class="r">${f0(a.xq)}</td><td class="r">${f0(a.cq)}</td></tr>`
+     :`<tr><td class="c">${k+1}</td><td>${esc(d.code)}</td><td>${esc(d.name)}</td><td>${esc(d.category)}</td><td class="c">${esc(d.unit)}</td><td class="r">${f2(pr)}</td><td class="r">${f0(a.oq)}</td><td class="r">${f2(a.ov)}</td><td class="r">${f0(a.iq)}</td><td class="r">${f2(a.iv)}</td><td class="r">${f0(a.xq)}</td><td class="r">${f2(a.xv)}</td><td class="r">${f0(a.cq)}</td><td class="r">${f2(a.cv)}</td><td class="c">${ne?thd(ne):''}</td><td></td></tr>`}).join('');
+    if(S.tab==='m8')return repHead('รายงานการรับ-จ่ายยาและเวชภัณฑ์ประจำเดือน')+`<table><thead><tr><th>ลำดับ</th><th>รหัส</th><th>รายการ</th><th>หน่วย</th><th>ยกมา</th><th>รับ</th><th>จ่าย</th><th>คงเหลือ</th></tr></thead><tbody>${body}</tbody></table><div class="sig"><div>ลงชื่อ.......................................ผู้รายงาน</div><div>ลงชื่อ.......................................ผู้อำนวยการ รพ.สต.</div></div>`;
+    return repHead('รายงานการรับ-จ่ายยาและเวชภัณฑ์ประจำเดือน (แสดงมูลค่า)')+`<table><thead><tr><th rowspan="2">ลำดับ</th><th rowspan="2">รหัส</th><th rowspan="2">รายการ</th><th rowspan="2">หมวด</th><th rowspan="2">หน่วย</th><th rowspan="2">ราคา/หน่วย</th><th colspan="2">ยกมา</th><th colspan="2">รับ</th><th colspan="2">จ่าย</th><th colspan="2">คงเหลือ</th><th rowspan="2">หมดอายุใกล้สุด</th><th rowspan="2">หมายเหตุ</th></tr><tr><th>จำนวน</th><th>มูลค่า</th><th>จำนวน</th><th>มูลค่า</th><th>จำนวน</th><th>มูลค่า</th><th>จำนวน</th><th>มูลค่า</th></tr></thead><tbody>${body}<tr><td colspan="7" class="r"><b>รวมมูลค่า</b></td><td class="r"><b>${fmt(tv.ov,2)}</b></td><td></td><td class="r"><b>${fmt(tv.iv,2)}</b></td><td></td><td class="r"><b>${fmt(tv.xv,2)}</b></td><td></td><td class="r"><b>${fmt(tv.cv,2)}</b></td><td colspan="2"></td></tr></tbody></table><div class="sig"><div>ลงชื่อ.......................................ผู้รายงาน</div><div>ลงชื่อ.......................................ผู้อำนวยการ รพ.สต.</div></div>`}
+  const isIn=S.tab==='recv';const want=S.sel.length?new Set(S.sel):null;let tot=0;const byDept={};
+  const tx=DB.Txns.filter(t=>String(t.date)>=F&&String(t.date)<=T&&(!want||want.has(t.drug_id))&&(isIn?num(t.qty_in)!==0:num(t.qty_out)!==0)).sort((a,b)=>String(a.date+a.ts).localeCompare(b.date+b.ts));
+  const body=tx.map((t,k)=>{const q=isIn?num(t.qty_in):num(t.qty_out);const v=q*num(t.cost);tot+=v;byDept[t.dept]=(byDept[t.dept]||0)+v;return `<tr><td class="c">${k+1}</td><td class="c">${thd(t.date)}</td><td>${esc(t.doc_no)}</td><td>${esc(t.dept)}</td><td>${esc(dname(t.drug_id))}</td><td>${esc(t.lot_no)}</td><td class="c">${thd(t.exp)}</td><td class="r">${fmt(q)}</td><td class="c">${esc(dunit(t.drug_id))}</td><td class="r">${fmt(t.cost,2)}</td><td class="r">${fmt(v,2)}</td></tr>`}).join('');
+  return repHead(isIn?'รายงานการรับยาและเวชภัณฑ์':'รายงานการจ่ายยาและเวชภัณฑ์')+`<table><thead><tr><th>ลำดับ</th><th>วันที่</th><th>เลขที่เอกสาร</th><th>${isIn?'รับจาก':'จ่ายให้'}</th><th>รายการ</th><th>ล็อต</th><th>หมดอายุ</th><th>จำนวน</th><th>หน่วย</th><th>ราคา/หน่วย</th><th>มูลค่า</th></tr></thead><tbody>${body||'<tr><td colspan="11" class="c">ไม่มีรายการ</td></tr>'}<tr><td colspan="10" class="r"><b>รวมมูลค่า</b></td><td class="r"><b>${fmt(tot,2)}</b></td></tr></tbody></table>
+   <table style="width:auto;min-width:50%"><thead><tr><th>${isIn?'รับจาก':'จ่ายให้หน่วยงาน'}</th><th>มูลค่ารวม (บาท)</th></tr></thead><tbody>${Object.keys(byDept).map(k=>`<tr><td>${esc(k)}</td><td class="r">${fmt(byDept[k],2)}</td></tr>`).join('')}</tbody></table>`}
+function printHTML(html,landscape){const pa=$('#printArea');pa.innerHTML=`<style>@page{size:A4 ${landscape?'landscape':'portrait'};margin:10mm}</style><div class="paper">${html}</div>`;setTimeout(()=>window.print(),150)}
+function repExcel(){const p=$('#paper');const tbs=p?p.querySelectorAll('table'):[];if(!tbs.length)return toast('ไม่มีตารางให้ส่งออก','err');const wb=XLSX.utils.book_new();tbs.forEach((t,i)=>{if(i<40)XLSX.utils.book_append_sheet(wb,XLSX.utils.table_to_sheet(t,{raw:true}),'Sheet'+(i+1))});XLSX.writeFile(wb,`report_${UI.rep.tab}_${UI.rep.from}_${UI.rep.to}.xlsx`)}
+
+/* ---------- ตั้งค่าระบบ ---------- */
+VIEWS.settings=()=>head('settings','ตั้งค่าระบบ','การเชื่อมต่อ Google Sheets, ผู้ใช้งาน และข้อมูลหน่วยบริการ')+
+  `<div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr))">
+  <div class="card"><b>${ic('plug',16)} การเชื่อมต่อฐานข้อมูล</b> ${isDemo()?'<span class="bd bd-b">โหมดทดลอง</span>':'<span class="bd bd-g">เชื่อมต่อ Google Sheets</span>'}
+   <div style="margin-top:12px"><label class="l">URL ของ Apps Script Web App (ลงท้าย /exec)</label><input class="inp" id="cfApi" value="${esc(CFG.api||'')}" placeholder="https://script.google.com/macros/s/.../exec"></div>
+   <div style="margin-top:10px"><label class="l">รหัส API (api_key ในชีต Settings)</label><input class="inp" id="cfKey" value="${esc(CFG.key||'')}"></div>
+   <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn" onclick="saveConn()">${ic('save')} บันทึกและเชื่อมต่อ</button><button class="btn btn-o" onclick="testConn()">ทดสอบการเชื่อมต่อ</button>${!isDemo()?`<button class="btn btn-gh" onclick="CFG.api='';saveCfg();boot()">กลับไปโหมดทดลอง</button>`:''}</div>
+   <p style="font-size:12.5px;color:#64748b">ไม่ใส่ URL = โหมดทดลอง (ข้อมูลอยู่ในเบราว์เซอร์นี้เครื่องเดียว)</p></div>
+  <div class="card"><b>${ic('user',16)} ผู้ใช้งาน & หน่วยบริการ</b>
+   <div style="margin-top:12px"><label class="l">ชื่อผู้ใช้งาน (ใช้เป็น "ผู้บันทึก")</label><input class="inp" id="cfUser" value="${esc(CFG.user||'')}"></div>
+   <div style="margin-top:10px"><label class="l">ชื่อหน่วยบริการ (แสดงบนรายงาน)</label><input class="inp" id="cfOrg" value="${esc(M.set.org_name||'')}"></div>
+   <button class="btn" style="margin-top:14px" onclick="saveUser()">${ic('save')} บันทึก</button></div>
+  <div class="card"><b>${ic('database-backup',16)} สำรองข้อมูล</b><p style="font-size:13px;color:#475569">ดาวน์โหลดข้อมูลทุกตารางเป็นไฟล์ Excel (1 ชีตต่อ 1 ตาราง)</p><button class="btn btn-o" onclick="backupXlsx()">${ic('download')} ดาวน์โหลดข้อมูลทั้งหมด</button>
+   ${isDemo()?`<hr style="margin:16px 0;border:0;border-top:1px solid var(--line)"><b>ข้อมูลทดลอง</b><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-y" onclick="demoReset(true)">โหลดข้อมูลตัวอย่างใหม่</button><button class="btn btn-r" onclick="demoReset(false)">ล้างเป็นระบบว่าง</button></div>`:''}</div>
+  </div>`;
+async function saveConn(){CFG.api=$('#cfApi').value.trim();CFG.key=$('#cfKey').value.trim();saveCfg();await boot();if(!isDemo())toast('เชื่อมต่อแล้ว')}
+async function testConn(){const a=$('#cfApi').value.trim(),k=$('#cfKey').value.trim();if(!a)return toast('กรุณาใส่ URL','err');busy(true);try{const r=await fetch(a,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'ping',key:k})});const j=await r.json();j.ok?toast('เชื่อมต่อสำเร็จ ✓'):toast(j.error,'err')}catch(e){toast('เชื่อมต่อไม่ได้: '+e.message,'err')}finally{busy(false)}}
+function saveUser(){CFG.user=$('#cfUser').value.trim();saveCfg();const v=$('#cfOrg').value.trim();if(v!==(M.set.org_name||''))commit([setOp('org_name',v)]);else{toast('บันทึกแล้ว');render()}}
+function backupXlsx(){const wb=XLSX.utils.book_new();TABLES.forEach(t=>{const rows=DB[t].map(r=>{const o={...r};if(o.items)o.items=JSON.stringify(o.items);return o});XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{}]),t)});XLSX.writeFile(wb,`rxstock_backup_${today()}.xlsx`)}
+function demoReset(withData){confirmBox(withData?'โหลดข้อมูลตัวอย่างใหม่':'ล้างข้อมูลทดลอง','ข้อมูลทดลองเดิมในเบราว์เซอร์นี้จะถูกแทนที่ทั้งหมด',()=>{Mock.save(seedDemo(withData));boot();return true},'ยืนยัน')}
+function askUser(){openModal({title:'ยินดีต้อนรับ — ระบุชื่อผู้ใช้งาน',body:`<label class="l">ชื่อ-สกุล (ใช้บันทึกเป็นผู้ทำรายการ)</label><input class="inp" id="auN" placeholder="เช่น สุภาณี">`,okText:'เริ่มใช้งาน',ok:()=>{CFG.user=$('#auN').value.trim()||'เจ้าหน้าที่';saveCfg();render()}})}
+
+/* ---------- ข้อมูลตัวอย่าง (โหมดทดลอง) ---------- */
+function seedDemo(withData){
+  const save=DB;DB=normalize({});
+  DB.Units=['กระปุก','กรัม','กล่อง','ขวด','ชิ้น','ชุด','ซอง','เม็ด','แคปซูล','หลอด','ม้วน','แผง','แผ่น','ห่อ','อัน','ไวแอล'].map((n,i)=>({id:'U'+(i+1),name:n}));
+  DB.Settings=[{id:'org_name',value:'รพ.สต.บ้านนาเพียงใหม่'},{id:'iot_key',value:'demo-iot-key'}];
+  if(withData){
+   DB.Locations=[{id:'LC1',code:'LOC0001',name:'ตู้เก็บยาหลัก A ชั้นที่ 1 (Antibiotics)',position:'ชั้น 1 / ตู้ A / ชั้นวาง 1',zone:'คลังยาควบคุม',temp:'20-25 °C',desc:'ใช้เก็บกลุ่มยาปฏิชีวนะฆ่าเชื้อ Amoxicillin'},{id:'LC2',code:'LOC0002',name:'ตู้เก็บยาหลัก A ชั้นที่ 2 (Painkillers)',position:'ชั้น 2 / ตู้ A / ชั้นวาง 2',zone:'คลังทั่วไป',temp:'อุณหภูมิห้อง',desc:'ใช้เก็บยาสามัญประจำบ้านกลุ่มแก้ปวด Paracetamol'},{id:'LC3',code:'LOC0003',name:'ตู้แช่เย็นควบคุมวัคซีน B1 (Vaccines)',position:'ชั้น 1 / ตู้ B / ชั้นวาง 1',zone:'ห้องวัคซีน',temp:'2-8 °C',desc:'ใช้แช่วัคซีนบีซีจี คอตีบ ไอกรน บาดทะยัก โปลิโอ'},{id:'LC4',code:'LOC0004',name:'ชั้นเก็บเวชภัณฑ์ปฐมพยาบาล C1',position:'ชั้น 1 / ตู้ C / ชั้นวาง 1',zone:'คลังทั่วไป',temp:'อุณหภูมิห้อง',desc:'ใช้เก็บผ้าพันแผล พลาสเตอร์ สำลี แอลกอฮอล์ล้างแผล'}];
+   DB.Depts=['ห้องจ่ายยา รพ.สต.','ห้องทันตกรรม','ห้องแพทย์แผนไทย','ห้องทำแผล/หัตถการ','คลินิก NCD (DM/HT)'].map((n,i)=>({id:'D'+(i+1),name:n,created:'2026-10-01'}));
+   const dr=[['D0001','Paracetamol 500 mg tab','Paracetamol','ยา','เม็ด',0.35,2000,'LOC0002'],['D0002','Amoxicillin 500 mg cap','Amoxicillin','ยา','แคปซูล',1.1,1000,'LOC0001'],['D0003','Metformin 500 mg tab','Metformin HCl','ยา','เม็ด',0.45,3000,'LOC0002'],['D0004','Amlodipine 5 mg tab','Amlodipine','ยา','เม็ด',0.3,3000,'LOC0002'],['D0005','Enalapril 5 mg tab','Enalapril','ยา','เม็ด',0.25,1000,'LOC0002'],['D0006','Simvastatin 20 mg tab','Simvastatin','ยา','เม็ด',0.4,1500,'LOC0002'],['D0007','Chlorpheniramine 4 mg tab','CPM','ยา','เม็ด',0.08,1000,'LOC0002'],['D0008','ORS ผงเกลือแร่','Oral rehydration salt','ยา','ซอง',2.5,200,'LOC0002'],['D0009','ฟ้าทะลายโจร 400 mg cap','Andrographis paniculata','ยา','แคปซูล',1.2,500,'LOC0002'],['D0010','ขมิ้นชัน 250 mg cap','Curcuma longa','ยา','แคปซูล',0.9,300,'LOC0002'],['D0011','Povidone iodine 10% 30 ml','Betadine','ยา','ขวด',18,20,'LOC0004'],['N0001','ก๊อซพับ 3x3 นิ้ว','','เวชภัณฑ์มิใช่ยา','ห่อ',3,100,'LOC0004'],['N0002','พลาสเตอร์ปิดแผล','','เวชภัณฑ์มิใช่ยา','ม้วน',25,10,'LOC0004'],['S0001','Syringe 3 ml','','วัสดุวิทยาศาสตร์การแพทย์','ชิ้น',2,200,'LOC0004'],['S0002','แผ่นตรวจน้ำตาล (Strip)','','วัสดุวิทยาศาสตร์การแพทย์','กล่อง',450,5,'LOC0004'],['T0001','Lidocaine 2% (ทันตกรรม) 1.8 ml','Lidocaine+Adrenaline','วัสดุทันตกรรม','หลอด',12,50,'LOC0001']];
+   DB.Drugs=dr.map((x,i)=>({id:'DR'+(i+1),code:x[0],tmt:'',name:x[1],generic:x[2],type:'DRUG',category:x[3],unit:x[4],price:x[5],min_stock:x[6],max_stock:'',location:x[7],note:'',active:'1',updated:'2026-10-01'}));
+   DB.Drugs.push({id:'PR1',code:'P0001',tmt:'',name:'ทำแผลขนาดเล็ก',generic:'9659',type:'PROCED',category:'บริการและหัตถการ',unit:'ครั้ง',price:50,min_stock:'',max_stock:'',location:'',note:'',active:'1',updated:'2026-10-01'});
+   idx();CFG.user=CFG.user||'';const u0=CFG.user;CFG.user='เจ้าหน้าที่ (ตัวอย่าง)';
+   const add=(n,m)=>{const d=new Date();d.setMonth(d.getMonth()+m);d.setDate(n);return iso(d)};
+   const ob=[[1,'P2501',add(15,20),1500],[1,'P2502',add(10,2),800],[2,'A6612',add(5,10),600],[3,'MF0921',add(1,14),4500],[4,'AM331',add(20,1),1200],[5,'EN887',add(28,9),900],[6,'SV120',add(3,-1),300],[7,'CP45',add(8,30),2500],[8,'OR77',add(12,5),150],[9,'FT2026',add(1,4),400],[10,'KC11',add(20,7),350],[11,'BT9',add(1,18),24],[12,'GZ3',add(1,36),80],[13,'PL4',add(1,40),12],[14,'SY33',add(1,48),300],[16,'LD08',add(1,11),40]];
+   let B=Batch();const date='2026-10-01';const items=ob.map(([k,lot,exp,q])=>{const d=DB.Drugs[k-1];const lot_id=bIn(B,{drug_id:d.id,lot_no:lot,exp,qty:q,cost:d.price,location:d.location,date,type:'OPENING',doc_no:'OB2570-0001',dept:'ยอดยกมา'});return{drug_id:d.id,lot_id,lot_no:lot,exp,qty:q,cost:num(d.price)}});
+   B.ops.push({t:'Openings',op:'insert',row:{id:'OB1',doc_no:'OB2570-0001',date,fy:2570,user:user(),note:'ตรวจนับยอดคงเหลือ ณ 30 ก.ย. 2569',auto:'0',total:items.reduce((s,i)=>s+i.qty*i.cost,0),items}});applyOps(DB,B.ops);
+   DB.POs.push({id:'PO1',po_no:'PO2570-0001',date:addDays(today(),-3),supplier:'รพ.กุสุมาลย์ (คลังยา คปสอ.)',status:'WAITING',total:3*450+1000*0.4+2000*0.45,user:user(),note:'',items:[{drug_id:'DR15',qty:3,price:450,recv:0},{drug_id:'DR6',qty:1000,price:0.4,recv:0},{drug_id:'DR3',qty:2000,price:0.45,recv:0}]});
+   idx();B=Batch();const al=allocate('DR1',500).alloc.concat();al.forEach(a=>bOut(B,{lot_id:a.lot_id,qty:a.qty,type:'ISSUE',doc_no:'RQ2570-0001',date:addDays(today(),-10),dept:'ห้องจ่ายยา รพ.สต.'}));
+   B.ops.push({t:'Reqs',op:'insert',row:{id:'RQ1',req_no:'RQ2570-0001',date:addDays(today(),-10),kind:'ISSUE',dept:'ห้องจ่ายยา รพ.สต.',status:'RECEIVED',requester:'ห้องจ่ายยา',approver:user(),ship_date:addDays(today(),-10),recv_date:addDays(today(),-9),note:'',items:[{drug_id:'DR1',qty:500,approved:500,note:'',alloc:al}]}});applyOps(DB,B.ops);
+   DB.Reqs.push({id:'RQ2',req_no:'RQ2570-0002',date:today(),kind:'ISSUE',dept:'คลินิก NCD (DM/HT)',status:'PENDING',requester:'พยาบาล NCD',approver:'',ship_date:'',recv_date:'',note:'เบิกสำหรับคลินิกวันพฤหัสบดี',items:[{drug_id:'DR3',qty:1000,note:''},{drug_id:'DR4',qty:600,note:''},{drug_id:'DR15',qty:2,note:''}]});
+   DB.Sensors=[{id:'S1',code:'FRIDGE01',name:'ตู้เย็นวัคซีน B1',location:'LOC0003',t_min:'2',t_max:'8',h_min:'',h_max:'',active:'1',last_ts:nowTs(),last_t:'5.1',last_h:'58'},{id:'S2',code:'ROOM01',name:'ห้องเก็บยา (คลังทั่วไป)',location:'LOC0002',t_min:'15',t_max:'30',h_min:'',h_max:'70',active:'1',last_ts:nowTs(),last_t:'28.4',last_h:'64'}];
+   CFG.user=u0;
+  }
+  const out=DB;DB=save;return JSON.parse(JSON.stringify(out));
+}
+function demoReadings(sid,from,to){const out=[];const fridge=sid==='S1';let t0=new Date(from+'T00:00:00').getTime();const end=Math.min(new Date(to+'T23:59:59').getTime(),Date.now());
+  for(let t=t0;t<=end;t+=30*6e4){const d=new Date(t);const h=d.getHours()+d.getMinutes()/60;const r=Math.sin(t/7e6)*0.5+Math.sin(t/1.3e7)*0.4;
+   let temp=fridge?5+Math.sin((h-6)/24*2*Math.PI)*1.2+r:27+Math.sin((h-9)/24*2*Math.PI)*2.6+r;if(fridge&&d.getDate()%9===0&&h>13&&h<14.6)temp=8.6+r*0.3;
+   const hum=fridge?55+r*6:62+Math.sin((h-3)/24*2*Math.PI)*8+r*3;out.push({ts:iso(d)+'T'+z2(d.getHours())+':'+z2(d.getMinutes())+':00',sensor_id:sid,temp:Math.round(temp*10)/10,hum:Math.round(hum)})}return out}
+
+/* ---------- start ---------- */
+async function boot(){busy(true);try{DB=normalize(await API.call('bootstrap'))}catch(e){toast('เชื่อมต่อฐานข้อมูลไม่สำเร็จ: '+e.message,'err');DB=normalize({})}finally{busy(false)}UI.iot.dkey='';render();if(!CFG.user)askUser()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#mRoot').classList.contains('on'))closeModal()});
+boot();
+</script>
+</body>
+</html>
