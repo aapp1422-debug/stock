@@ -140,7 +140,7 @@ const PAGES=[['home','หน้าหลัก','house'],['recv','รับเ�
 const TABLES=['Drugs','Units','Locations','Depts','Lots','Txns','POs','Reqs','Openings','Audit','Sensors','Settings'];
 const TX={OPENING:['ยอดยกมา','bd-p'],RECEIVE:['รับเข้า','bd-g'],ISSUE:['เบิกจ่าย','bd-b'],RETURN:['รับคืน','bd-y'],ADJUST:['ปรับปรุงยอด','bd-o']};
 const PEND='รอระบุ'; // เลขล็อตชั่วคราว รอเจ้าหน้าที่ระบุภายหลัง
-const SIGN_DEF={gov_name:'องค์การบริหารส่วนจังหวัดสกลนคร',cost_center:'',
+const SIGN_DEF={gov_name:'องค์การบริหารส่วนจังหวัดสกลนคร',cost_center:'',issue_start:'2027-01-01',
   sign_appr_n:'นางสาวสุปานี  โคตรวิชา',sign_appr_p:'พยาบาลวิชาชีพชำนาญการ',
   sign_req_n:'นางศิริพร  ทามี',sign_req_p:'นักวิชาการสาธารณสุขชำนาญการ',
   sign_pay_n:'นางสาวอรอนงค์  ขวาธิจักร',sign_pay_p:'นักวิชาการสาธารณสุข',
@@ -384,15 +384,15 @@ function scanBindTo(id){openScan('สแกนบาร์โค้ดเพื�
   commit([{t:'Drugs',op:'update',row:{id,barcode:bc,updated:today()}}],'ผูกบาร์โค้ดแล้ว').then(ok=>ok&&setTimeout(()=>drugView(id),0));return true})}
 
 /* ระบุ / แก้ไข Lot-Exp (ใช้ได้ทั้งพิมพ์เองและสแกน GS1) และแยกล็อต */
-function lotForm(lotId,back){const l=DB.Lots.find(x=>x.id===lotId);const d=M.drug[l.drug_id]||{};
-  openModal({title:'ระบุเลขล็อต / วันหมดอายุ',size:'m',body:`<p style="margin-top:0"><b>${esc(d.name)}</b><br>ล็อตปัจจุบัน <b>${esc(l.lot_no)}</b> · หมดอายุ ${thd(l.exp)} · คงเหลือ <b>${fmt(l.qty)} ${esc(d.unit)}</b></p>
+function lotForm(lotId,back,opt){opt=opt||{};const l=DB.Lots.find(x=>x.id===lotId);const d=M.drug[l.drug_id]||{};
+  openModal({title:'ระบุเลขล็อต / วันหมดอายุ',size:'m',okText:opt.loop?'บันทึก แล้วสแกนต่อ':'บันทึก',body:`${opt.lot||opt.exp?`<div class="note" style="margin-bottom:10px;background:#f0fdf4;border-color:#86efac;color:#166534">อ่านจากบาร์โค้ดได้: ${opt.lot?'Lot '+esc(opt.lot)+' ':''}${opt.exp?'Exp '+thd(opt.exp):''} — ตรวจสอบจำนวนแล้วกดบันทึก</div>`:''}<p style="margin-top:0"><b>${esc(d.name)}</b><br>ล็อตปัจจุบัน <b>${esc(l.lot_no)}</b> · หมดอายุ ${thd(l.exp)} · คงเหลือ <b>${fmt(l.qty)} ${esc(d.unit)}</b></p>
    <button class="btn btn-b" style="width:100%;margin-bottom:12px" onclick="lotScan()">${ic('scan-line')} สแกนกล่องยาเพื่ออ่าน Lot/Exp</button>
-   <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><label class="l">เลขล็อต *</label><input class="inp" id="lfN" value="${l.lot_no===PEND?'':esc(l.lot_no)}"></div><div><label class="l">วันหมดอายุ *</label><input class="inp" type="date" id="lfE" value="${esc(l.exp)}"></div><div><label class="l">จำนวนของล็อตนี้</label><input class="inp" type="number" step="any" min="0" id="lfQ" value="${esc(l.qty)}"></div></div>
+   <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div><label class="l">เลขล็อต *</label><input class="inp" id="lfN" value="${esc(opt.lot||(l.lot_no===PEND?'':l.lot_no))}"></div><div><label class="l">วันหมดอายุ *</label><input class="inp" type="date" id="lfE" value="${esc(opt.exp||l.exp)}"></div><div><label class="l">จำนวนของล็อตนี้</label><input class="inp" type="number" step="any" min="0" id="lfQ" value="${esc(l.qty)}"></div></div>
    <p style="font-size:12.5px;color:#64748b;margin-bottom:0">ถ้ายาที่มีอยู่มีหลายล็อต ให้ใส่จำนวนเฉพาะของล็อตนี้ ระบบจะแยกเป็นล็อตใหม่ ส่วนที่เหลือคงอยู่ในล็อตเดิม แล้วทำซ้ำสำหรับล็อตถัดไป</p>`,
    ok:()=>{const no=$('#lfN').value.trim(),exp=$('#lfE').value,q=num($('#lfQ').value),cur=num(l.qty);
     if(!no||no===PEND){toast('กรุณาระบุเลขล็อต','err');return false}if(!exp){toast('กรุณาระบุวันหมดอายุ','err');return false}
     if(q<=0||q>cur+1e-9){toast('จำนวนต้องมากกว่า 0 และไม่เกิน '+fmt(cur),'err');return false}
-    const B=Batch();const tgt=DB.Lots.find(x=>x.id!==l.id&&x.drug_id===l.drug_id&&String(x.lot_no)===no&&String(x.exp)===exp);const after=ok=>{if(ok&&back)setTimeout(()=>drugView(back),0);return ok};
+    const B=Batch();const tgt=DB.Lots.find(x=>x.id!==l.id&&x.drug_id===l.drug_id&&String(x.lot_no)===no&&String(x.exp)===exp);const after=ok=>{if(ok&&back)setTimeout(()=>drugView(back),0);if(ok&&opt.loop)setTimeout(scanFill,0);return ok};
     if(!tgt&&Math.abs(q-cur)<1e-9){B.ops.push({t:'Lots',op:'update',row:{id:l.id,lot_no:no,exp}});
       DB.Txns.filter(t=>t.lot_id===l.id).forEach(t=>B.ops.push({t:'Txns',op:'update',row:{id:t.id,lot_no:no,exp}}));
       bAudit(B,'ระบุเลขล็อต',(d.code||'')+' / '+no,`${l.lot_no} → ${no} หมดอายุ ${exp}`);return commit(B.ops,'บันทึกเลขล็อตแล้ว').then(after)}
@@ -453,6 +453,9 @@ const lastDay=ym=>{const[y,m]=ym.split('-').map(Number);return iso(new Date(y,m,
 const ymTH=ym=>{if(!ym)return '-';const[y,m]=ym.split('-').map(Number);return TH_MF[m-1]+' '+(y+543)};
 const miDocNo=ym=>{const[y,m]=ym.split('-').map(Number);return 'IMP-'+(y+543)+'-'+z2(m)};
 const aliasOf=d=>{const m=String(d.note||'').match(/\[แม่ข่าย:([^\]]*)\]/);return m?m[1]:''};
+const issueStart=()=>M.set.issue_start||'2027-01-01';
+const isRO=ym=>!!ym&&(ym+'-01')>=issueStart(); // ตั้งแต่วันเริ่มใช้ใบเบิกวันศุกร์: นำเข้าเฉพาะรับเข้า+ราคา
+function issuedIn(id,F,E){let s=0;DB.Txns.forEach(t=>{if(t.drug_id===id&&t.type==='ISSUE'&&t.date>=F&&t.date<=E)s+=num(t.qty_out)});return s}
 function miFindDrug(name){const k=nkey(name);return DB.Drugs.find(d=>d.type!=='PROCED'&&(nkey(d.name)===k||nkey(aliasOf(d))===k))}
 function balBefore(drug_id,date,incl){let s=0;DB.Txns.forEach(t=>{if(t.drug_id===drug_id&&(incl?String(t.date)<=date:String(t.date)<date))s+=num(t.qty_in)-num(t.qty_out)});return s}
 
@@ -478,7 +481,7 @@ function miFile(f){if(!f)return;const fr=new FileReader();
     UI.mi.pv={file:f.name,ym:P.ym,rows:P.rows,rdate:'',from:'แม่ข่าย',to:'ผู้รับบริการ รพ.สต.'};UI.mi.f='ALL';UI.mi.result=null;render();toast(`อ่านไฟล์ได้ ${P.rows.length} รายการ`)}
    catch(err){toast('อ่านไฟล์ไม่สำเร็จ: '+err.message,'err')}};
   fr.readAsArrayBuffer(f)}
-function miCompute(){const P=UI.mi.pv;if(!P)return;const F=P.ym?P.ym+'-01':'',E=P.ym?lastDay(P.ym):'';const seen={},mseen={};
+function miCompute(){const P=UI.mi.pv;if(!P)return;const F=P.ym?P.ym+'-01':'',E=P.ym?lastDay(P.ym):'';const seen={},mseen={};P.ro=isRO(P.ym);
   P.rows.forEach(r=>{r.err='';r.warn='';
     if(r.map===undefined){const d=miFindDrug(r.name);r.map=d?d.id:''}
     const d=r.map?M.drug[r.map]:null;r.sys=d&&F?balBefore(d.id,F):null;
@@ -487,18 +490,20 @@ function miCompute(){const P=UI.mi.pv;if(!P)return;const F=P.ym?P.ym+'-01':'',E=
     if(Math.abs(r.open+r.recv-r.issue-r.bal)>1e-6)r.warn='ยอดในไฟล์ไม่สมดุล (ยกมา+รับ−จ่าย ≠ คงเหลือ)';
     if(d&&Math.abs(r.sys-r.open)>1e-6)r.warn=`ยกมาไม่ตรงกับระบบ (ระบบ ${fmt(r.sys)})`;
     if(r.recv>0){const dt=r.rdate||P.rdate;if(!dt)r.err=r.err||'ยังไม่ระบุวันที่รับ';else if(F&&(dt<F||dt>E))r.err=r.err||'วันที่รับไม่อยู่ในเดือนนี้'}
-    if(r.issue>(d?r.sys:r.open)+r.recv+1e-9)r.err=r.err||'จ่ายมากกว่ายอดที่มี'})}
+    r.sysIss=d&&F?issuedIn(d.id,F,E):0;
+    if(!P.ro&&r.issue>(d?r.sys:r.open)+r.recv+1e-9)r.err=r.err||'จ่ายมากกว่ายอดที่มี'})}
 function miSetMap(i,v){const r=UI.mi.pv.rows[i];r.map=v?drugFromLabel(v):'';if(v&&!r.map)toast('ไม่พบยานี้ในระบบ — จะสร้างเป็นรายการใหม่','err');render()}
 
 VIEWS.recv=()=>{const S=UI.mi,P=S.pv;
   const pend=DB.Lots.filter(l=>l.lot_no===PEND&&num(l.qty)>0).length;
   const top=head('package-plus','รับยาเข้าคลัง','นำเข้าไฟล์ Excel ใบเบิกเวชภัณฑ์จากแม่ข่าย (เดือนละครั้ง) แล้วเทียบยอดคงเหลือกับไฟล์',pend?`<button class="btn btn-y" onclick="UI.st.f='pend';UI.st.page=1;go('stock')">${ic('tag')} ล็อตรอระบุ ${pend} ล็อต</button>`:'');
   const res=S.result?`<div class="card" style="margin-bottom:16px;border-color:${S.result.bad.length?'#fdba74':'#86efac'}"><b>${ic(S.result.bad.length?'triangle-alert':'circle-check',16)} ผลการนำเข้า ${esc(S.result.doc)} — ${S.result.n} รายการ</b>
-    <p style="margin:6px 0">ยอดคงเหลือในระบบ ณ ${thd(S.result.end,1)} ${S.result.bad.length?`<b style="color:#b91c1c">ไม่ตรงกับไฟล์ ${S.result.bad.length} รายการ</b>`:'<b style="color:#166534">ตรงกับไฟล์ทุกรายการ ✓</b>'} · มูลค่าคงเหลือตามไฟล์ ${baht(S.result.vfile)} / ในระบบ ${baht(S.result.vsys)}</p>
-    ${S.result.bad.length?`<div class="tw"><table class="tbl tbl-sm"><thead><tr><th>รายการ</th><th class="r">คงเหลือในไฟล์</th><th class="r">คงเหลือในระบบ</th></tr></thead><tbody>${S.result.bad.map(b=>`<tr><td>${esc(b.name)}</td><td class="r">${fmt(b.file)}</td><td class="r">${fmt(b.sys)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`:'';
-  const intro=`<div class="note" style="margin-bottom:16px">${ic('info',16)} <b>หลักการนำเข้า</b> · ยาที่ยังไม่มีในระบบ: สร้างรายชื่อใหม่ + ลงยอดยกมาวันที่ 1 ของเดือน · ยาที่มีแล้ว: ไม่ลงยอดยกมาซ้ำ แต่เทียบกับยอดในระบบ · รับเข้า: ลงตามวันที่รับที่เจ้าหน้าที่ระบุ · จ่ายออก: ลงวันสุดท้ายของเดือน · เลขล็อตจะเป็น "<b>${PEND}</b>" ให้ผู้รับผิดชอบสแกนเติมที่เมนู "สต็อก" (ปุ่ม Lot/Exp)</div>`;
-  if(!P)return top+res+intro+`<div class="card"><label class="drop" style="display:block">${ic('upload',26)}<div style="font-weight:700;margin-top:6px">เลือกไฟล์ใบเบิกเวชภัณฑ์จากแม่ข่าย (.xlsx)</div><div style="font-size:12px">อ่านทุกชีตในไฟล์ (เช่น เวชภัณฑ์ / ยาสมุนไพร / Longtermcare)</div><input type="file" accept=".xlsx,.xls" style="display:none" onchange="miFile(this.files[0]);this.value=''"></label></div>`;
+    <p style="margin:6px 0">${S.result.ro?'<span class="sub2">(นำเข้าเฉพาะรับเข้า — คงเหลือต่างจากไฟล์ได้ เพราะยอดจ่ายมาจากใบเบิกวันศุกร์)</span><br>':''}ยอดคงเหลือในระบบ ณ ${thd(S.result.end,1)} ${S.result.bad.length?`<b style="color:#b91c1c">ไม่ตรงกับไฟล์ ${S.result.bad.length} รายการ</b>`:'<b style="color:#166534">ตรงกับไฟล์ทุกรายการ ✓</b>'} · มูลค่าคงเหลือตามไฟล์ ${baht(S.result.vfile)} / ในระบบ ${baht(S.result.vsys)}</p>
+    ${S.result.bad.length?`${S.result.ro?'<details><summary style="cursor:pointer;color:#2563eb">ดูรายการที่ต่างจากไฟล์</summary>':''}<div class="tw"><table class="tbl tbl-sm"><thead><tr><th>รายการ</th><th class="r">คงเหลือในไฟล์</th><th class="r">คงเหลือในระบบ</th></tr></thead><tbody>${S.result.bad.map(b=>`<tr><td>${esc(b.name)}</td><td class="r">${fmt(b.file)}</td><td class="r">${fmt(b.sys)}</td></tr>`).join('')}</tbody></table></div>${S.result.ro?'</details>':''}`:''}</div>`:'';
+  if(!P)return top+res+recvHome();
   miCompute();
+  const intro=P.ro?`<div class="note" style="margin-bottom:16px;background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a">${ic('info',16)} <b>เดือน ${ymTH(P.ym)}: นำเข้าเฉพาะ "รับเข้า" และราคา</b> — ยอดจ่ายมาจากใบเบิกวันศุกร์ในระบบแล้ว (เริ่ม ${thd(issueStart(),1)}) · คอลัมน์จ่าย/คงเหลือในไฟล์ใช้เทียบเท่านั้น · ยาใหม่ที่ยังไม่มีในระบบจะลงยอดยกมาให้ · ยาที่รับเข้าจะเป็นล็อต "${PEND}" แล้วสแกนเติม Lot/Exp ต่อ</div>`
+   :`<div class="note" style="margin-bottom:16px">${ic('info',16)} <b>เดือน ${ymTH(P.ym)}: นำเข้ารวมยอดจ่าย</b> (ก่อนเริ่มใช้ใบเบิกวันศุกร์ ${thd(issueStart(),1)}) · ยาใหม่: สร้างรายชื่อ + ยอดยกมาวันที่ 1 · ยาที่มีแล้ว: เทียบยอดยกมากับระบบ · รับเข้า: ตามวันที่ที่ระบุ · จ่ายออก: ลงวันสุดท้ายของเดือน · เลขล็อตเป็น "${PEND}" ให้สแกนเติมภายหลัง</div>`;
   const doc=P.ym?miDocNo(P.ym):'';const dup=doc&&DB.Txns.some(t=>t.doc_no===doc);
   const R=P.rows.map((r,i)=>({r,i}));const nErr=P.rows.filter(r=>r.err).length,nWarn=P.rows.filter(r=>r.warn&&!r.err).length,nNew=P.rows.filter(r=>!r.map).length;
   const sheets=[...new Set(P.rows.map(r=>r.sheet))];
@@ -517,18 +522,18 @@ VIEWS.recv=()=>{const S=UI.mi,P=S.pv;
   <div class="card" style="padding:0"><div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line)">
    <span style="display:flex;gap:6px;flex-wrap:wrap">${[['ALL','ทั้งหมด'],...sheets.map(s=>[s,s]),['WARN','แจ้งเตือน ('+nWarn+')'],['ERR','ต้องแก้ไข ('+nErr+')']].map(([f,l])=>`<button class="chip ${S.f===f?'on':''}" data-f="${esc(f)}" onclick="UI.mi.f=this.dataset.f;render()">${esc(l)}</button>`).join('')}</span>
    <button class="btn" ${blocked?'disabled style="opacity:.45;cursor:not-allowed"':''} onclick="miConfirm()">${ic('check')} ยืนยันนำเข้า ${P.rows.length} รายการ</button></div>
-   ${drugDatalist()}<div style="overflow:auto;max-height:640px"><table class="tbl tbl-sm"><thead><tr><th>#</th><th>สถานะ</th><th>หมวด</th><th>รายการ (ในไฟล์)</th><th>จับคู่ยาในระบบ</th><th>หน่วย</th><th class="r">ราคา</th><th class="r">ยกมา</th><th class="r">รับ</th><th>วันที่รับ</th><th class="r">จ่าย</th><th class="r">คงเหลือ</th><th>หมายเหตุ</th></tr></thead><tbody>
+   ${drugDatalist()}<div style="overflow:auto;max-height:640px"><table class="tbl tbl-sm"><thead><tr><th>#</th><th>สถานะ</th><th>หมวด</th><th>รายการ (ในไฟล์)</th><th>จับคู่ยาในระบบ</th><th>หน่วย</th><th class="r">ราคา</th><th class="r">ยกมา</th><th class="r">รับ</th><th>วันที่รับ</th><th class="r">${P.ro?'จ่าย (ไฟล์)':'จ่าย'}</th><th class="r">คงเหลือ</th><th>หมายเหตุ</th></tr></thead><tbody>
    ${shown.map(({r,i})=>`<tr style="${r.err?'background:#fef2f2':''}"><td>${i+1}</td><td>${r.err?'<span class="bd bd-r">แก้ไข</span>':r.map?'<span class="bd bd-b">มีในระบบ</span>':'<span class="bd bd-g">ใหม่</span>'}</td><td style="font-size:12px">${esc(r.category)}</td><td><b>${esc(r.name)}</b></td>
     <td><input class="inp inp-s" style="min-width:200px" list="dl-drugs" placeholder="(สร้างรายการใหม่)" value="${esc(r.map?drugLabel(M.drug[r.map]):'')}" onchange="miSetMap(${i},this.value)"></td>
     <td>${esc(r.unit)}</td><td class="r mono">${fmt(r.price,2)}</td><td class="r mono">${fmt(r.open)}${r.map?`<div style="font-size:11px;color:${Math.abs(r.sys-r.open)>1e-6?'#c2410c':'#94a3b8'}">ระบบ ${fmt(r.sys)}</div>`:''}</td><td class="r mono" style="color:#047857">${r.recv?fmt(r.recv):''}</td>
     <td>${r.recv?`<input class="inp inp-s" type="date" value="${esc(r.rdate||'')}" title="${r.rdate?'':'ใช้วันที่รับของด้านบน'}" style="${r.rdate?'':'color:#94a3b8'}" onchange="UI.mi.pv.rows[${i}].rdate=this.value;render()">${!r.rdate&&P.rdate?`<div style="font-size:11px;color:#64748b">ใช้ ${thd(P.rdate)}</div>`:''}`:''}</td>
-    <td class="r mono" style="color:#b91c1c">${r.issue?fmt(r.issue):''}</td><td class="r mono"><b>${fmt(r.bal)}</b></td><td style="font-size:12px;color:${r.err?'#b91c1c':'#c2410c'}">${esc(r.err||r.warn)}</td></tr>`).join('')||`<tr><td colspan="13">${emptyBox('check','ไม่มีรายการในตัวกรองนี้')}</td></tr>`}
+    <td class="r mono" style="color:${P.ro?'#94a3b8':'#b91c1c'}">${r.issue?fmt(r.issue):''}${P.ro&&r.map?`<div style="font-size:11px;color:#1d4ed8">ใบเบิก ${fmt(r.sysIss)}</div>`:''}</td><td class="r mono"><b>${fmt(r.bal)}</b></td><td style="font-size:12px;color:${r.err?'#b91c1c':'#c2410c'}">${esc(r.err||r.warn)}</td></tr>`).join('')||`<tr><td colspan="13">${emptyBox('check','ไม่มีรายการในตัวกรองนี้')}</td></tr>`}
    </tbody></table></div></div>`;
 };
 function miConfirm(){const P=UI.mi.pv;miCompute();if(P.rows.some(r=>r.err))return toast('ยังมีรายการที่ต้องแก้ไข','err');
   const nNew=P.rows.filter(r=>!r.map).length;
-  confirmBox('ยืนยันนำเข้าใบเบิก '+ymTH(P.ym),`จะบันทึก ${P.rows.length} รายการ (สร้างรายชื่อใหม่ ${nNew} รายการ)<br>· ยอดยกมา ณ ${thd(P.ym+'-01',1)} (เฉพาะยาใหม่)<br>· รับเข้า ${P.rows.filter(r=>r.recv>0).length} รายการ · จ่ายออก ${P.rows.filter(r=>r.issue>0).length} รายการ (ลงวันที่ ${thd(lastDay(P.ym),1)})<br>· เลขล็อตเป็น "${PEND}" ให้เติมภายหลัง`,()=>miImport(),'ยืนยันนำเข้า',false)}
-async function miImport(){const P=UI.mi.pv;const F=P.ym+'-01',E=lastDay(P.ym),doc=miDocNo(P.ym);
+  confirmBox('ยืนยันนำเข้าใบเบิก '+ymTH(P.ym),`จะบันทึก ${P.rows.length} รายการ (สร้างรายชื่อใหม่ ${nNew} รายการ)<br>· ยอดยกมา ณ ${thd(P.ym+'-01',1)} (เฉพาะยาใหม่)<br>· รับเข้า ${P.rows.filter(r=>r.recv>0).length} รายการ · จ่ายออก ${P.ro?'<b>ไม่นำเข้า</b> (ใช้ใบเบิกวันศุกร์)':P.rows.filter(r=>r.issue>0).length+' รายการ (ลงวันที่ '+thd(lastDay(P.ym),1)+')'}<br>· เลขล็อตเป็น "${PEND}" ให้เติมภายหลัง`,()=>miImport(),'ยืนยันนำเข้า',false)}
+async function miImport(){const P=UI.mi.pv;P.ro=isRO(P.ym);const F=P.ym+'-01',E=lastDay(P.ym),doc=miDocNo(P.ym);
   if(DB.Txns.some(t=>t.doc_no===doc)){toast('เดือนนี้นำเข้าไปแล้ว','err');return false}
   const B=Batch();const units=new Set(DB.Units.map(u=>u.name));const local={};const qtyOf=l=>local[l.id]!=null?local[l.id]:num(l.qty);
   let seq=DB.Drugs.reduce((m,d)=>Math.max(m,/^K\d+$/.test(d.code)?num(d.code.slice(1)):0),0);
@@ -544,7 +549,7 @@ async function miImport(){const P=UI.mi.pv;const F=P.ym+'-01',E=lastDay(P.ym),do
     if(isNew&&r.open>0){const o=OB[r.sheet]||(OB[r.sheet]={no:obP+String(obN++).padStart(4,'0'),items:[]});
       const lot_id=bIn(B,{drug_id:id,lot_no:PEND,exp:'',qty:r.open,cost:r.price,date:F,type:'OPENING',doc_no:o.no,dept:'ยอดยกมา',note});o.items.push({drug_id:id,lot_id,lot_no:PEND,exp:'',qty:r.open,cost:r.price})}
     if(r.recv>0){const lid=bIn(B,{drug_id:id,lot_no:PEND,exp:'',qty:r.recv,cost:r.price,date:r.rdate||P.rdate,type:'RECEIVE',doc_no:doc,dept:P.from,note});const dl=DB.Lots.find(l=>l.id===lid);if(dl)local[lid]=qtyOf(dl)+r.recv}
-    if(r.issue>0){let need=r.issue;
+    if(!P.ro&&r.issue>0){let need=r.issue;
       const lots=[...DB.Lots.filter(l=>l.drug_id===id),...B.newLots.filter(l=>l.drug_id===id)].filter(l=>qtyOf(l)>0)
         .sort((a,b)=>((daysTo(a.exp)<0)-(daysTo(b.exp)<0))||String(a.exp||'9').localeCompare(String(b.exp||'9')));
       for(const l of lots){if(need<=1e-9)break;const q=Math.min(need,qtyOf(l));bOut(B,{lot_id:l.id,qty:q,type:'ISSUE',doc_no:doc,date:E,dept:P.to,note});local[l.id]=qtyOf(l)-q;need-=q}
@@ -555,8 +560,42 @@ async function miImport(){const P=UI.mi.pv;const F=P.ym+'-01',E=lastDay(P.ym),do
   bAudit(B,'นำเข้าใบเบิกแม่ข่าย',doc,`${P.file} · ${P.rows.length} รายการ`);
   const ok=await commit(B.ops,`นำเข้า ${doc} เรียบร้อย`);if(!ok)return false;
   idx();const bad=[];let vf=0,vs=0;P.rows.forEach(r=>{const s=balBefore(r._id,E,true);vf+=r.bal*r.price;vs+=s*r.price;if(Math.abs(s-r.bal)>1e-6)bad.push({name:r.name,file:r.bal,sys:s})});
-  UI.mi.result={doc,n:P.rows.length,end:E,bad,vfile:vf,vsys:vs};UI.mi.pv=null;render();return true}
+  UI.mi.result={doc,n:P.rows.length,end:E,bad,vfile:vf,vsys:vs,ro:P.ro};UI.mi.pv=null;render();return true}
 
+
+/* ---------- หน้าแรกของรับเข้าคลัง ---------- */
+const pendLots=()=>DB.Lots.filter(l=>num(l.qty)>0&&(l.lot_no===PEND||!l.exp)).sort((a,b)=>String(b.recv_date).localeCompare(String(a.recv_date))||dname(a.drug_id).localeCompare(dname(b.drug_id),'th'));
+function recvHome(){const pl=pendLots();const last=DB.Txns.filter(t=>t.type==='RECEIVE').sort((a,b)=>String(b.date+b.ts).localeCompare(a.date+a.ts)).slice(0,8);
+  return `<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:16px">
+   <label class="big" style="margin:0">${ic('file-spreadsheet')}① นำเข้าไฟล์แม่ข่าย<span class="sub2" style="font-weight:400">Excel ใบเบิกเวชภัณฑ์รายเดือน</span><input type="file" accept=".xlsx,.xls" style="display:none" onchange="miFile(this.files[0]);this.value=''"></label>
+   <div class="big" onclick="scanFill()" style="${pl.length?'border-color:#fdba74;background:#fff7ed':''}">${ic('scan-line')}② สแกนเติม Lot/Exp<span class="sub2" style="font-weight:400">รอระบุ ${pl.length} ล็อต</span></div>
+   <div class="big" onclick="recvForm()">${ic('package-plus')}รับเข้าเพิ่มเติม<span class="sub2" style="font-weight:400">ยาที่ไม่อยู่ในไฟล์ / รับนอกรอบ</span></div></div>
+  <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+  <div class="card"><div class="sec"><span>${ic('tag',16)} ล็อตที่รอระบุ Lot/Exp (${pl.length})</span>${pl.length?`<button class="btn btn-y btn-s" onclick="scanFill()">${ic('scan-line')} สแกน</button>`:''}</div>
+   ${pl.length?`<div class="tw" style="max-height:520px"><table class="tbl tbl-sm"><thead><tr><th>รายการ</th><th class="r">จำนวน</th><th></th></tr></thead><tbody>${pl.map(l=>`<tr><td><b>${esc(dname(l.drug_id))}</b><div class="sub2">รับ ${thd(l.recv_date)} · ${l.lot_no===PEND?'ไม่มีเลขล็อต':'ล็อต '+esc(l.lot_no)+' · ไม่มีวันหมดอายุ'}</div></td><td class="r mono">${fmt(l.qty)} <span class="sub2">${esc(dunit(l.drug_id))}</span></td><td class="r"><button class="btn btn-s btn-gh" onclick="lotForm('${l.id}')">${ic('tag')} ระบุ</button></td></tr>`).join('')}</tbody></table></div>`:emptyBox('circle-check','ระบุ Lot/Exp ครบทุกล็อตแล้ว')}</div>
+  <div class="card"><div class="sec"><span>${ic('history',16)} รับเข้าล่าสุด</span></div>
+   ${last.length?`<div class="tw"><table class="tbl tbl-sm"><tbody>${last.map(t=>`<tr><td>${thd(t.date)}</td><td>${esc(dname(t.drug_id))}<div class="sub2">${esc(t.doc_no)} · ${esc(t.dept)}</div></td><td class="r mono">+${fmt(t.qty_in)}</td></tr>`).join('')}</tbody></table></div>`:emptyBox('inbox','ยังไม่มีรายการรับเข้า')}</div></div>`}
+/* สแกนกล่องยา → หาล็อตที่รอระบุของยานั้น → เปิดฟอร์มพร้อม Lot/Exp จาก GS1 → บันทึกแล้วสแกนต่อ */
+function scanFill(){scanDrug('สแกนกล่องยาเพื่อเติม Lot/Exp',(id,p)=>{p=p||{};const ls=pendLots().filter(l=>l.drug_id===id);
+  if(!ls.length){toast(dname(id)+' ไม่มีล็อตที่รอระบุ','err');setTimeout(scanFill,400);return}
+  lotForm(ls[0].id,null,{lot:p.lot,exp:p.exp,loop:true})})}
+/* รับเข้าเพิ่มเติม (สแกนหรือค้นหายา) */
+function recvForm(id,p){p=p||{};const d=id?M.drug[id]:null;
+  openModal({title:'รับยาเข้าคลัง (เพิ่มเติม)',size:'m',body:`${d?`<p style="margin-top:0"><b>${esc(d.name)}</b> <span class="sub2">${esc(d.code)} · หน่วย ${esc(d.unit)}</span></p><input type="hidden" id="rfD" value="${esc(drugLabel(d))}">`
+     :`${drugDatalist()}<label class="l">รายการยา *</label><div style="display:flex;gap:8px;margin-bottom:12px"><input class="inp" id="rfD" list="dl-drugs" placeholder="พิมพ์ชื่อยา หรือกดสแกน"><button class="btn btn-b" onclick="closeModal();scanDrug('สแกนยาที่รับเข้า',(i,q)=>recvForm(i,q))">${ic('scan-line')}</button></div>`}
+   <button class="btn btn-b btn-s" style="margin-bottom:10px" onclick="lotScan()">${ic('scan-line')} สแกนอ่าน Lot/Exp</button>
+   <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+    <div><label class="l">วันที่รับ *</label><input class="inp" type="date" id="rfT" value="${today()}"></div><div><label class="l">รับจาก</label><input class="inp" id="rfS" value="แม่ข่าย"></div>
+    <div><label class="l">จำนวน *</label><input class="inp" type="number" step="any" min="0" id="rfQ"></div><div><label class="l">ราคา/หน่วย</label><input class="inp" type="number" step="any" id="rfC" value="${d?esc(d.price):''}"></div>
+    <div><label class="l">เลขล็อต</label><input class="inp" id="lfN" value="${esc(p.lot||'')}"></div><div><label class="l">วันหมดอายุ</label><input class="inp" type="date" id="lfE" value="${esc(p.exp||'')}"></div></div>
+   <p class="sub2" style="margin-bottom:0">ถ้ายังไม่ทราบ Lot/Exp เว้นว่างได้ ระบบจะเป็นล็อต "${PEND}" ให้มาเติมภายหลัง</p>`,okText:'บันทึกรับเข้า',
+   ok:()=>{const did=drugFromLabel($('#rfD').value);if(!did){toast('กรุณาเลือกยา','err');return false}const q=num($('#rfQ').value);if(q<=0){toast('กรุณาใส่จำนวน','err');return false}
+    const date=$('#rfT').value;if(!date){toast('กรุณาใส่วันที่รับ','err');return false}const lot=$('#lfN').value.trim(),exp=$('#lfE').value;
+    if(lot&&!exp){toast('ใส่เลขล็อตแล้ว กรุณาใส่วันหมดอายุด้วย','err');return false}const c=num($('#rfC').value)||num(M.drug[did].price);
+    const B=Batch();bIn(B,{drug_id:did,lot_no:lot||PEND,exp:lot?exp:'',qty:q,cost:c,date,type:'RECEIVE',doc_no:'RCV-'+date.replace(/-/g,''),dept:$('#rfS').value.trim()||'แม่ข่าย'});
+    if(c&&c!==num(M.drug[did].price))B.ops.push({t:'Drugs',op:'update',row:{id:did,price:c,updated:today()}});
+    return commit(B.ops,'รับเข้า '+dname(did)+' '+fmt(q)+' '+dunit(did))}});
+  if(!d)setTimeout(()=>$('#rfD')&&$('#rfD').focus(),80)}
 
 
 /* =========================================================
@@ -599,10 +638,10 @@ function dfScan(){if($('#qr')){Scan.stop();$('#qr').remove();return}$('#mBody').
   Scan.start(t=>{const p=parseGS1(t);const code=p.gtin||p.raw;const e=$('#df_barcode');const arr=e.value.split(/[,\s]+/).filter(Boolean);if(!arr.some(x=>bkey(x)===bkey(code)))arr.push(code);e.value=arr.join(',');toast('เพิ่มบาร์โค้ด '+code);Scan.stop();const q=$('#qr');q&&q.remove()})}
 function setDoc(){const s=M.set;const f=(k,lb)=>`<div><label class="l">${lb}</label><input class="inp" id="sd_${k}" value="${esc(s[k]||'')}"></div>`;
   const pair=(k,lb)=>`<div class="card" style="padding:12px"><b style="font-size:13.5px">${lb}</b><div class="grid gap-2" style="margin-top:8px">${f(k+'_n','ชื่อ-สกุล')}${f(k+'_p','ตำแหน่ง')}</div></div>`;
-  return `<div class="card"><div class="sec">หัวเอกสาร (Stock Card รบ 301 / ใบเบิก)</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${f('gov_name','ส่วนราชการ')}${f('org_name','หน่วยงาน')}${f('cost_center','ศูนย์ต้นทุน')}</div>
+  return `<div class="card"><div class="sec">หัวเอกสาร (Stock Card รบ 301 / ใบเบิก)</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${f('gov_name','ส่วนราชการ')}${f('org_name','หน่วยงาน')}${f('cost_center','ศูนย์ต้นทุน')}<div><label class="l">วันเริ่มใช้ใบเบิกวันศุกร์ในระบบ</label><input class="inp" type="date" id="sd_issue_start" value="${esc(s.issue_start||'')}"><div class="sub2">ใบเบิกแม่ข่ายตั้งแต่เดือนนี้ไป นำเข้าเฉพาะยอดรับ</div></div></div>
    <div class="sec" style="margin-top:18px">ผู้ลงนามในใบเบิก</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${pair('sign_appr','ผู้อนุมัติ')}${pair('sign_req','ผู้เบิก')}${pair('sign_pay','ผู้จ่าย')}${pair('sign_rcv','ผู้รับ')}</div>
    <button class="btn" style="margin-top:14px" onclick="saveDoc()">${ic('save')} บันทึก</button></div>`}
-function saveDoc(){const keys=['gov_name','org_name','cost_center',...['sign_appr','sign_req','sign_pay','sign_rcv'].flatMap(k=>[k+'_n',k+'_p'])];
+function saveDoc(){const keys=['gov_name','org_name','cost_center','issue_start',...['sign_appr','sign_req','sign_pay','sign_rcv'].flatMap(k=>[k+'_n',k+'_p'])];
   commit(keys.filter(k=>$('#sd_'+k).value.trim()!==(M.set[k]||'')).map(k=>setOp(k,$('#sd_'+k).value.trim())),'บันทึกแล้ว')}
 function setConn(){return `<div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
   <div class="card"><div class="sec">${ic('plug',16)} การเชื่อมต่อ Google Sheets ${isDemo()?'<span class="bd bd-b">โหมดทดลอง</span>':'<span class="bd bd-g">เชื่อมต่อแล้ว</span>'}</div>
