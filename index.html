@@ -140,7 +140,7 @@ const PO_ST={WAITING:['รอยาเข้า','bd-o'],PARTIAL:['รับเ�
 const RQ_ST={PENDING:['รออนุมัติ/จัดส่ง','bd-o'],SHIPPED:['จัดส่งแล้ว (รอรับ)','bd-b'],RECEIVED:['รับเข้าสำเร็จ','bd-g'],CANCELLED:['ยกเลิกแล้ว','bd-r']};
 const PAGES=[
  ['dashboard','แดชบอร์ด','layout-dashboard'],['reports','พิมพ์รายงาน','file-text'],['po','ใบสั่งซื้อ (PO)','clipboard-list'],
- ['reqs','ใบเบิก','list'],['opening','ยอดยกมา','book-open'],['stock','สต็อคคลังกลาง','package'],['locations','สถานที่เก็บยา','map-pin'],
+ ['reqs','ใบเบิก','list'],['opening','ยอดยกมา','book-open'],['mimport','นำเข้าใบเบิกแม่ข่าย','file-input'],['stock','สต็อคคลังกลาง','package'],['locations','สถานที่เก็บยา','map-pin'],
  ['iot','อุณหภูมิและความชื้น (IoT)','thermometer'],['depts','หน่วยงานที่เบิก','grid-3x3'],['drugs','นำเข้ายาและเวชภัณฑ์','database'],
  ['units','จัดการหน่วยนับ','ruler'],['settings','ตั้งค่าระบบ','settings']];
 const TABLES=['Drugs','Units','Locations','Depts','Lots','Txns','POs','Reqs','Openings','Audit','Sensors','Settings'];
@@ -173,6 +173,7 @@ function parseDateAny(v){
   if(m){let y=+m[3];if(y<100)y+=y>60?2500:2000;if(y>2400)y-=543;return y+'-'+z2(m[2])+'-'+z2(m[1])}
   return s;
 }
+const PEND='รอระบุ'; // เลขล็อตชั่วคราว รอเจ้าหน้าที่ระบุภายหลัง
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const bd=(arr)=>arr?`<span class="bd ${arr[1]}">${arr[0]}</span>`:'';
 const ic=(n,s)=>`<i data-lucide="${n}"${s?` style="width:${s}px;height:${s}px"`:''}></i>`;
@@ -218,7 +219,7 @@ const fy0=fyOf(today());
 const UI={page:store.get('rx_page')||'dashboard',
  po:{f:'ALL',q:''},rq:{tab:'list',f:'ALL',k:'ALL',q:''},ob:{fy:fy0,q:''},
  st:{tab:'cur',q:'',sort:'upd',exp:'all',loc:'all',page:1,lq:'',lt:'ALL',lpage:1},
- loc:{zone:'all',q:'',page:1,size:10},dp:{q:''},dr:{type:'DRUG',preview:null,q:'',tab:'DRUG',page:1},un:{},
+ loc:{zone:'all',q:'',page:1,size:10},dp:{q:''},mi:{pv:null,f:'ALL',result:null},dr:{type:'DRUG',preview:null,q:'',tab:'DRUG',page:1},un:{},
  iot:{tab:'dash',sensor:'',from:addDays(today(),-7),to:today(),data:null,dkey:''},
  rep:{tab:'card',from:fyRange(fy0)[0],to:today(),sel:[],dq:'',gov:'องค์การบริหารส่วนจังหวัด',store:'คลังยา',pg:'1',req:''}};
 function normalize(d){const o={};TABLES.forEach(t=>o[t]=Array.isArray(d[t])?d[t]:[]);o.Reqs.forEach(r=>{if(!Array.isArray(r.items))r.items=[]});o.POs.forEach(r=>{if(!Array.isArray(r.items))r.items=[]});o.Openings.forEach(r=>{if(!Array.isArray(r.items))r.items=[]});return o}
@@ -665,7 +666,7 @@ VIEWS.stock=()=>{
    <div class="seg"><button class="${S.tab==='cur'?'on':''}" onclick="UI.st.tab='cur';render()">${ic('package')} คงคลังปัจจุบัน</button><button class="${S.tab==='led'?'on':''}" onclick="UI.st.tab='led';render()">${ic('calendar')} ประวัติรับ-จ่าย (Ledger)</button></div>
    ${S.tab==='cur'?`<input class="inp" id="stq" style="width:230px" placeholder="ค้นหารหัสยา, ชื่อยา, TMT, เลขล็อต" value="${esc(S.q)}" oninput="UI.st.q=this.value;UI.st.page=1;rr()">
    <select class="inp" style="width:auto" onchange="UI.st.sort=this.value;render()">${[['upd','เรียง: อัปเดตล่าสุด'],['exp','เรียง: หมดอายุก่อน'],['name','เรียง: ชื่อยา'],['val','เรียง: มูลค่าสูงสุด']].map(([v,l])=>`<option value="${v}" ${S.sort===v?'selected':''}>${l}</option>`).join('')}</select>
-   <select class="inp" style="width:auto" onchange="UI.st.exp=this.value;UI.st.page=1;render()">${[['all','วันหมดอายุ: ทั้งหมด'],['x','หมดอายุแล้ว'],['30','≤ 30 วัน'],['90','31–90 วัน'],['90d','≤ 90 วัน (รวม)'],['180','91–180 วัน'],['safe','> 6 เดือน'],['low','ต่ำกว่าเกณฑ์/หมด']].map(([v,l])=>`<option value="${v}" ${S.exp===v?'selected':''}>${l}</option>`).join('')}</select>
+   <select class="inp" style="width:auto" onchange="UI.st.exp=this.value;UI.st.page=1;render()">${[['all','วันหมดอายุ: ทั้งหมด'],['x','หมดอายุแล้ว'],['30','≤ 30 วัน'],['90','31–90 วัน'],['90d','≤ 90 วัน (รวม)'],['180','91–180 วัน'],['safe','> 6 เดือน'],['low','ต่ำกว่าเกณฑ์/หมด'],['pend','ล็อตรอระบุเลขล็อต']].map(([v,l])=>`<option value="${v}" ${S.exp===v?'selected':''}>${l}</option>`).join('')}</select>
    <select class="inp" style="width:auto" onchange="UI.st.loc=this.value;UI.st.page=1;render()"><option value="all">สถานที่เก็บ: ทั้งหมด</option>${DB.Locations.map(l=>`<option value="${esc(l.code)}" ${S.loc===l.code?'selected':''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}</select>`
    :`<input class="inp" id="stlq" style="width:260px" placeholder="ค้นหาชื่อยา, เลขเอกสาร, หน่วยงาน" value="${esc(S.lq)}" oninput="UI.st.lq=this.value;UI.st.lpage=1;rr()"><select class="inp" style="width:auto" onchange="UI.st.lt=this.value;UI.st.lpage=1;render()"><option value="ALL">ทุกประเภท</option>${Object.keys(TX).map(k=>`<option value="${k}" ${S.lt===k?'selected':''}>${TX[k][0]}</option>`).join('')}</select>`}
   </div>${S.tab==='cur'?stockTable():ledgerTable()}`;
@@ -675,14 +676,15 @@ function stockTable(){const S=UI.st;const q=S.q.toLowerCase();
   stockDrugs().filter(d=>!(M.stock[d.id]>0)).forEach(d=>rows.push({l:null,d}));
   rows=rows.filter(({l,d})=>{if(q&&![d.code,d.tmt,d.name,d.generic,l&&l.lot_no].join(' ').toLowerCase().includes(q))return false;
     if(S.loc!=='all'&&(l?l.location:d.location)!==S.loc)return false;
+    if(S.exp==='pend')return !!l&&l.lot_no===PEND;
     if(S.exp==='low')return drugStatus(d)[0]!=='ปกติ';
     if(S.exp!=='all'){if(!l)return false;const b=bucketOf(l.exp);if(S.exp==='90d')return['x','30','90'].includes(b);return b===S.exp}return true});
   const sorters={upd:(a,b)=>String((b.l||{}).recv_date||'').localeCompare((a.l||{}).recv_date||''),exp:(a,b)=>String((a.l||{}).exp||'9').localeCompare((b.l||{}).exp||'9'),name:(a,b)=>String(a.d.name).localeCompare(b.d.name,'th'),val:(a,b)=>(b.l?num(b.l.qty)*num(b.l.cost):0)-(a.l?num(a.l.qty)*num(a.l.cost):0)};
   rows.sort(sorters[S.sort]);const size=50,pg=rows.slice((S.page-1)*size,S.page*size);
   return `<div class="card" style="padding:0"><div style="padding:10px 16px;font-size:13px;color:#475569;border-bottom:1px solid var(--line)">พบ <b>${rows.length}</b> รายการ (แสดงรายล็อต)</div><div style="overflow:auto"><table class="tbl"><thead><tr><th>รหัสยา / TMT</th><th>ชื่อยา</th><th>ล็อต</th><th>วันหมดอายุ</th><th class="r">ยอดคงเหลือ</th><th>หน่วยนับ</th><th class="r">มูลค่ารวม</th><th>ที่เก็บ</th><th class="c">สถานะสต็อก</th><th class="c">การจัดการ</th></tr></thead><tbody>
   ${pg.map(({l,d})=>`<tr><td class="mono" style="font-size:12.5px"><b>${esc(d.code)}</b><div style="color:#94a3b8">${esc(d.tmt)}</div></td><td><b>${esc(d.name)}</b><div style="font-size:12px;color:#64748b">รวมทุกล็อต ${fmt(M.stock[d.id]||0)} ${esc(d.unit)}${num(d.min_stock)?' · ขั้นต่ำ '+fmt(d.min_stock):''}</div></td>
-   <td class="mono">${l?esc(l.lot_no):'-'}</td><td>${l?thd(l.exp)+'<br>'+expBadge(l.exp):'-'}</td><td class="r mono"><b>${l?fmt(l.qty):'0'}</b></td><td>${esc(d.unit)}</td><td class="r mono">${l?fmt(num(l.qty)*num(l.cost),2):'-'}</td><td>${l&&l.location?`<span class="code">${esc(l.location)}</span>`:'-'}</td><td class="c">${bd(drugStatus(d))}</td>
-   <td class="c" style="white-space:nowrap">${l?`<button class="ib" title="ปรับปรุงยอด/ตัดจำหน่าย" onclick="adjForm('${l.id}')">${ic('sliders-horizontal')}</button> <button class="ib" title="ย้ายที่เก็บ" onclick="moveLot('${l.id}')">${ic('map-pin')}</button> `:''}<button class="ib" title="Stock Card" onclick="UI.rep.tab='card';UI.rep.sel=['${d.id}'];go('reports')">${ic('file-text')}</button></td></tr>`).join('')||`<tr><td colspan="10">${emptyBox('package-open','ไม่พบรายการ')}</td></tr>`}
+   <td class="mono">${l?(l.lot_no===PEND?'<span class="bd bd-o">รอระบุ</span>':esc(l.lot_no)):'-'}</td><td>${l?thd(l.exp)+'<br>'+expBadge(l.exp):'-'}</td><td class="r mono"><b>${l?fmt(l.qty):'0'}</b></td><td>${esc(d.unit)}</td><td class="r mono">${l?fmt(num(l.qty)*num(l.cost),2):'-'}</td><td>${l&&l.location?`<span class="code">${esc(l.location)}</span>`:'-'}</td><td class="c">${bd(drugStatus(d))}</td>
+   <td class="c" style="white-space:nowrap">${l?`<button class="ib" title="ระบุเลขล็อต/วันหมดอายุ" style="${l.lot_no===PEND?'background:#ffedd5;color:#9a3412;border-color:#fdba74':''}" onclick="lotForm('${l.id}')">${ic('tag')}</button> <button class="ib" title="ปรับปรุงยอด/ตัดจำหน่าย" onclick="adjForm('${l.id}')">${ic('sliders-horizontal')}</button> <button class="ib" title="ย้ายที่เก็บ" onclick="moveLot('${l.id}')">${ic('map-pin')}</button> `:''}<button class="ib" title="Stock Card" onclick="UI.rep.tab='card';UI.rep.sel=['${d.id}'];go('reports')">${ic('file-text')}</button></td></tr>`).join('')||`<tr><td colspan="10">${emptyBox('package-open','ไม่พบรายการ')}</td></tr>`}
   </tbody></table></div><div style="padding:0 16px 14px">${pager(rows.length,S.page,size,'stPage')}</div></div>`}
 function stPage(p){UI.st.page=p;render()}
 function ledgerTable(){const S=UI.st;const q=S.lq.toLowerCase();
@@ -704,6 +706,133 @@ function adjForm(lotId){const l=DB.Lots.find(x=>x.id===lotId);const d=M.drug[l.d
     bAudit(B,'ปรับปรุงยอด',d.code+' / '+l.lot_no,`${diff>0?'+':''}${diff} ${why}`);return commit(B.ops,'ปรับปรุงยอดแล้ว')}});
 }
 function moveLot(lotId){const l=DB.Lots.find(x=>x.id===lotId);openModal({title:'ย้ายที่เก็บ',body:`<p style="margin-top:0">${esc(dname(l.drug_id))} ล็อต ${esc(l.lot_no)}</p><label class="l">ที่เก็บใหม่</label><select class="inp" id="mvL">${locOptions(l.location)}</select>`,ok:()=>commit([{t:'Lots',op:'update',row:{id:l.id,location:$('#mvL').value}}],'ย้ายที่เก็บแล้ว')})}
+
+/* ---------- นำเข้าใบเบิกแม่ข่าย (Excel รายเดือน: ยอดยกมา/ราคา/รับ/จ่าย/คงเหลือ) ---------- */
+const nkey=s=>String(s??'').replace(/\s+/g,' ').trim().toLowerCase();
+const lastDay=ym=>{const[y,m]=ym.split('-').map(Number);return iso(new Date(y,m,0))};
+const ymTH=ym=>{if(!ym)return '-';const[y,m]=ym.split('-').map(Number);return TH_MF[m-1]+' '+(y+543)};
+const miDocNo=ym=>{const[y,m]=ym.split('-').map(Number);return 'IMP-'+(y+543)+'-'+z2(m)};
+const aliasOf=d=>{const m=String(d.note||'').match(/\[แม่ข่าย:([^\]]*)\]/);return m?m[1]:''};
+function miFindDrug(name){const k=nkey(name);return DB.Drugs.find(d=>d.type!=='PROCED'&&(nkey(d.name)===k||nkey(aliasOf(d))===k))}
+function balBefore(drug_id,date,incl){let s=0;DB.Txns.forEach(t=>{if(t.drug_id===drug_id&&(incl?String(t.date)<=date:String(t.date)<date))s+=num(t.qty_in)-num(t.qty_out)});return s}
+
+function miParse(wb){
+  let ym='';const rows=[];const cs=v=>String(v??'').replace(/\s+/g,' ').trim();
+  wb.SheetNames.forEach(sn=>{
+    const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true});
+    if(!ym)for(const r of a.slice(0,8)){const i=r.findIndex(c=>cs(c).includes('ประจำเดือน'));if(i>=0){const mn=TH_MF.indexOf(cs(r[i+1]));const y=num(r[i+2]);if(mn>=0&&y>2400){ym=(y-543)+'-'+z2(mn+1);break}}}
+    if(!ym){const m=sn.match(/(\d{1,2})-(\d{2})\s*$/);if(m&&+m[1]>=1&&+m[1]<=12)ym=(2500+ +m[2]-543)+'-'+z2(+m[1])}
+    const hi=a.findIndex(r=>r.some(c=>cs(c)==='รายการ')&&r.some(c=>cs(c)==='ยอดยกมา'));if(hi<0)return;
+    const H=a[hi].map(cs);const col=(...ks)=>{for(const k of ks){const i=H.indexOf(k);if(i>=0)return i}return -1};
+    const C={name:col('รายการ'),unit:col('ขนาดบรรจุ','หน่วย','หน่วยนับ'),price:col('ราคา/หน่วย','ราคา'),open:col('ยอดยกมา'),recv:col('จำนวนรับ','รับ'),issue:col('จำนวนจ่าย','จ่าย'),bal:col('คงเหลือ'),min:col('MIN','min'),max:col('MAX','max')};
+    const group=sn.replace(/\s*\d{1,2}-\d{2}\s*$/,'').trim()||sn;let sec='';
+    for(let i=hi+1;i<a.length;i++){const r=a[i];const name=cs(r[C.name]);if(!name)continue;
+      if(!/^\d+(\.0+)?$/.test(cs(r[0]))){if(cs(r[0])===''&&[C.price,C.open,C.recv,C.issue].every(k=>cs(r[k])===''))sec=name;continue}
+      rows.push({sheet:sn,category:sec||group,name,unit:cs(r[C.unit])||'หน่วย',price:num(r[C.price]),open:num(r[C.open]),recv:num(r[C.recv]),issue:num(r[C.issue]),bal:num(r[C.bal]),min:C.min>=0?num(r[C.min]):'',max:C.max>=0?num(r[C.max]):''});
+    }
+  });
+  return{ym,rows};
+}
+function miFile(f){if(!f)return;const fr=new FileReader();
+  fr.onload=e=>{try{const P=miParse(XLSX.read(e.target.result,{type:'array'}));if(!P.rows.length)return toast('ไม่พบตารางรายการยาในไฟล์ (ต้องมีหัวคอลัมน์ "รายการ" และ "ยอดยกมา")','err');
+    UI.mi.pv={file:f.name,ym:P.ym,rows:P.rows,rdate:'',from:'แม่ข่าย',to:'ผู้รับบริการ รพ.สต.'};UI.mi.f='ALL';UI.mi.result=null;render();toast(`อ่านไฟล์ได้ ${P.rows.length} รายการ`)}
+   catch(err){toast('อ่านไฟล์ไม่สำเร็จ: '+err.message,'err')}};
+  fr.readAsArrayBuffer(f)}
+function miCompute(){const P=UI.mi.pv;if(!P)return;const F=P.ym?P.ym+'-01':'',E=P.ym?lastDay(P.ym):'';const seen={},mseen={};
+  P.rows.forEach(r=>{r.err='';r.warn='';
+    if(r.map===undefined){const d=miFindDrug(r.name);r.map=d?d.id:''}
+    const d=r.map?M.drug[r.map]:null;r.sys=d&&F?balBefore(d.id,F):null;
+    const k=nkey(r.name);if(seen[k])r.err='ชื่อซ้ำในไฟล์';seen[k]=1;
+    if(r.map){if(mseen[r.map])r.err=r.err||'จับคู่ยาในระบบซ้ำกับแถวอื่น';mseen[r.map]=1}
+    if(Math.abs(r.open+r.recv-r.issue-r.bal)>1e-6)r.warn='ยอดในไฟล์ไม่สมดุล (ยกมา+รับ−จ่าย ≠ คงเหลือ)';
+    if(d&&Math.abs(r.sys-r.open)>1e-6)r.warn=`ยกมาไม่ตรงกับระบบ (ระบบ ${fmt(r.sys)})`;
+    if(r.recv>0){const dt=r.rdate||P.rdate;if(!dt)r.err=r.err||'ยังไม่ระบุวันที่รับ';else if(F&&(dt<F||dt>E))r.err=r.err||'วันที่รับไม่อยู่ในเดือนนี้'}
+    if(r.issue>(d?r.sys:r.open)+r.recv+1e-9)r.err=r.err||'จ่ายมากกว่ายอดที่มี'})}
+function miSetMap(i,v){const r=UI.mi.pv.rows[i];r.map=v?drugFromLabel(v):'';if(v&&!r.map)toast('ไม่พบยานี้ในระบบ — จะสร้างเป็นรายการใหม่','err');render()}
+
+VIEWS.mimport=()=>{const S=UI.mi,P=S.pv;
+  const pend=DB.Lots.filter(l=>l.lot_no===PEND&&num(l.qty)>0).length;
+  const top=head('file-input','นำเข้าใบเบิกแม่ข่าย (รายเดือน)','นำเข้ายอดยกมา ราคา รับเข้า จ่ายออก จากไฟล์ Excel ใบเบิกเวชภัณฑ์ แล้วเทียบยอดคงเหลือกับไฟล์',pend?`<button class="btn btn-y" onclick="UI.st.exp='pend';UI.st.tab='cur';UI.st.page=1;go('stock')">${ic('tag')} ล็อตรอระบุ ${pend} ล็อต</button>`:'');
+  const res=S.result?`<div class="card" style="margin-bottom:16px;border-color:${S.result.bad.length?'#fdba74':'#86efac'}"><b>${ic(S.result.bad.length?'triangle-alert':'circle-check',16)} ผลการนำเข้า ${esc(S.result.doc)} — ${S.result.n} รายการ</b>
+    <p style="margin:6px 0">ยอดคงเหลือในระบบ ณ ${thd(S.result.end,1)} ${S.result.bad.length?`<b style="color:#b91c1c">ไม่ตรงกับไฟล์ ${S.result.bad.length} รายการ</b>`:'<b style="color:#166534">ตรงกับไฟล์ทุกรายการ ✓</b>'} · มูลค่าคงเหลือตามไฟล์ ${baht(S.result.vfile)} / ในระบบ ${baht(S.result.vsys)}</p>
+    ${S.result.bad.length?`<div class="tw"><table class="tbl tbl-sm"><thead><tr><th>รายการ</th><th class="r">คงเหลือในไฟล์</th><th class="r">คงเหลือในระบบ</th></tr></thead><tbody>${S.result.bad.map(b=>`<tr><td>${esc(b.name)}</td><td class="r">${fmt(b.file)}</td><td class="r">${fmt(b.sys)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`:'';
+  const intro=`<div class="note" style="margin-bottom:16px">${ic('info',16)} <b>หลักการนำเข้า</b> · ยาที่ยังไม่มีในระบบ: สร้างรายชื่อใหม่ + ลงยอดยกมาวันที่ 1 ของเดือน · ยาที่มีแล้ว: ไม่ลงยอดยกมาซ้ำ แต่เทียบกับยอดในระบบ · รับเข้า: ลงตามวันที่รับที่เจ้าหน้าที่ระบุ · จ่ายออก: ลงวันสุดท้ายของเดือน · เลขล็อตจะเป็น "<b>${PEND}</b>" ให้ผู้รับผิดชอบไปเติมที่เมนู "สต็อคคลังกลาง" (ปุ่ม ${ic('tag',13)})</div>`;
+  if(!P)return top+res+intro+`<div class="card"><label class="drop" style="display:block">${ic('upload',26)}<div style="font-weight:700;margin-top:6px">เลือกไฟล์ใบเบิกเวชภัณฑ์จากแม่ข่าย (.xlsx)</div><div style="font-size:12px">อ่านทุกชีตในไฟล์ (เช่น เวชภัณฑ์ / ยาสมุนไพร / Longtermcare)</div><input type="file" accept=".xlsx,.xls" style="display:none" onchange="miFile(this.files[0]);this.value=''"></label></div>`;
+  miCompute();
+  const doc=P.ym?miDocNo(P.ym):'';const dup=doc&&DB.Txns.some(t=>t.doc_no===doc);
+  const R=P.rows.map((r,i)=>({r,i}));const nErr=P.rows.filter(r=>r.err).length,nWarn=P.rows.filter(r=>r.warn&&!r.err).length,nNew=P.rows.filter(r=>!r.map).length;
+  const sheets=[...new Set(P.rows.map(r=>r.sheet))];
+  const shown=R.filter(({r})=>S.f==='ALL'||(S.f==='ERR'?r.err:S.f==='WARN'?(r.warn&&!r.err):r.sheet===S.f));
+  const v=k=>P.rows.reduce((s,r)=>s+r[k]*r.price,0);
+  const k=(t,val,c)=>`<div class="kpi"><div class="t">${t}</div><div class="v" style="font-size:20px;color:${c||'inherit'}">${val}</div></div>`;
+  const blocked=dup||!P.ym||nErr>0;
+  return top+intro+`<div class="card" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><b>${ic('file-spreadsheet',16)} ${esc(P.file)}</b><button class="btn btn-gh btn-s" onclick="UI.mi.pv=null;render()">เลือกไฟล์ใหม่</button></div>
+   <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+    <div><label class="l">ประจำเดือน *</label><input class="inp" type="month" value="${esc(P.ym)}" onchange="UI.mi.pv.ym=this.value;render()"><div style="font-size:12px;color:#64748b;margin-top:3px">${ymTH(P.ym)} · เลขเอกสาร ${esc(doc)}</div></div>
+    <div><label class="l">วันที่รับของ (ใช้กับทุกรายการ) *</label><input class="inp" type="date" value="${esc(P.rdate)}" onchange="UI.mi.pv.rdate=this.value;render()"><div style="font-size:12px;color:#64748b;margin-top:3px">แก้รายแถวได้ในตาราง</div></div>
+    <div><label class="l">รับจาก</label><input class="inp" value="${esc(P.from)}" onchange="UI.mi.pv.from=this.value"></div>
+    <div><label class="l">จ่ายให้</label><input class="inp" value="${esc(P.to)}" onchange="UI.mi.pv.to=this.value"></div></div>
+   ${dup?`<div class="note" style="margin-top:12px;background:#fee2e2;border-color:#fca5a5;color:#991b1b">${ic('circle-alert',15)} เดือน ${ymTH(P.ym)} นำเข้าไปแล้ว (เอกสาร ${esc(doc)}) — ไม่สามารถนำเข้าซ้ำได้</div>`:''}</div>
+  <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px">${k('รายการในไฟล์',P.rows.length)}${k('สร้างใหม่',nNew,'#166534')}${k('มีในระบบแล้ว',P.rows.length-nNew,'#1d4ed8')}${k('แจ้งเตือน',nWarn,'#c2410c')}${k('ต้องแก้ไข',nErr,'#b91c1c')}${k('มูลค่าคงเหลือตามไฟล์',baht(v('bal')))}</div>
+  <div class="card" style="padding:0"><div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line)">
+   <span style="display:flex;gap:6px;flex-wrap:wrap">${[['ALL','ทั้งหมด'],...sheets.map(s=>[s,s]),['WARN','แจ้งเตือน ('+nWarn+')'],['ERR','ต้องแก้ไข ('+nErr+')']].map(([f,l])=>`<button class="chip ${S.f===f?'on':''}" data-f="${esc(f)}" onclick="UI.mi.f=this.dataset.f;render()">${esc(l)}</button>`).join('')}</span>
+   <button class="btn" ${blocked?'disabled style="opacity:.45;cursor:not-allowed"':''} onclick="miConfirm()">${ic('check')} ยืนยันนำเข้า ${P.rows.length} รายการ</button></div>
+   ${drugDatalist()}<div style="overflow:auto;max-height:640px"><table class="tbl tbl-sm"><thead><tr><th>#</th><th>สถานะ</th><th>หมวด</th><th>รายการ (ในไฟล์)</th><th>จับคู่ยาในระบบ</th><th>หน่วย</th><th class="r">ราคา</th><th class="r">ยกมา</th><th class="r">รับ</th><th>วันที่รับ</th><th class="r">จ่าย</th><th class="r">คงเหลือ</th><th>หมายเหตุ</th></tr></thead><tbody>
+   ${shown.map(({r,i})=>`<tr style="${r.err?'background:#fef2f2':''}"><td>${i+1}</td><td>${r.err?'<span class="bd bd-r">แก้ไข</span>':r.map?'<span class="bd bd-b">มีในระบบ</span>':'<span class="bd bd-g">ใหม่</span>'}</td><td style="font-size:12px">${esc(r.category)}</td><td><b>${esc(r.name)}</b></td>
+    <td><input class="inp inp-s" style="min-width:200px" list="dl-drugs" placeholder="(สร้างรายการใหม่)" value="${esc(r.map?drugLabel(M.drug[r.map]):'')}" onchange="miSetMap(${i},this.value)"></td>
+    <td>${esc(r.unit)}</td><td class="r mono">${fmt(r.price,2)}</td><td class="r mono">${fmt(r.open)}${r.map?`<div style="font-size:11px;color:${Math.abs(r.sys-r.open)>1e-6?'#c2410c':'#94a3b8'}">ระบบ ${fmt(r.sys)}</div>`:''}</td><td class="r mono" style="color:#047857">${r.recv?fmt(r.recv):''}</td>
+    <td>${r.recv?`<input class="inp inp-s" type="date" value="${esc(r.rdate||'')}" title="${r.rdate?'':'ใช้วันที่รับของด้านบน'}" style="${r.rdate?'':'color:#94a3b8'}" onchange="UI.mi.pv.rows[${i}].rdate=this.value;render()">${!r.rdate&&P.rdate?`<div style="font-size:11px;color:#64748b">ใช้ ${thd(P.rdate)}</div>`:''}`:''}</td>
+    <td class="r mono" style="color:#b91c1c">${r.issue?fmt(r.issue):''}</td><td class="r mono"><b>${fmt(r.bal)}</b></td><td style="font-size:12px;color:${r.err?'#b91c1c':'#c2410c'}">${esc(r.err||r.warn)}</td></tr>`).join('')||`<tr><td colspan="13">${emptyBox('check','ไม่มีรายการในตัวกรองนี้')}</td></tr>`}
+   </tbody></table></div></div>`;
+};
+function miConfirm(){const P=UI.mi.pv;miCompute();if(P.rows.some(r=>r.err))return toast('ยังมีรายการที่ต้องแก้ไข','err');
+  const nNew=P.rows.filter(r=>!r.map).length;
+  confirmBox('ยืนยันนำเข้าใบเบิก '+ymTH(P.ym),`จะบันทึก ${P.rows.length} รายการ (สร้างรายชื่อใหม่ ${nNew} รายการ)<br>· ยอดยกมา ณ ${thd(P.ym+'-01',1)} (เฉพาะยาใหม่)<br>· รับเข้า ${P.rows.filter(r=>r.recv>0).length} รายการ · จ่ายออก ${P.rows.filter(r=>r.issue>0).length} รายการ (ลงวันที่ ${thd(lastDay(P.ym),1)})<br>· เลขล็อตเป็น "${PEND}" ให้เติมภายหลัง`,()=>miImport(),'ยืนยันนำเข้า',false)}
+async function miImport(){const P=UI.mi.pv;const F=P.ym+'-01',E=lastDay(P.ym),doc=miDocNo(P.ym);
+  if(DB.Txns.some(t=>t.doc_no===doc)){toast('เดือนนี้นำเข้าไปแล้ว','err');return false}
+  const B=Batch();const units=new Set(DB.Units.map(u=>u.name));const local={};const qtyOf=l=>local[l.id]!=null?local[l.id]:num(l.qty);
+  let seq=DB.Drugs.reduce((m,d)=>Math.max(m,/^K\d+$/.test(d.code)?num(d.code.slice(1)):0),0);
+  const ob0=nextNo('OB','Openings','doc_no',F),obP=ob0.slice(0,ob0.lastIndexOf('-')+1);let obN=num(ob0.slice(obP.length));const OB={};
+  const note='นำเข้าจากใบเบิกแม่ข่าย '+ymTH(P.ym);
+  try{
+  P.rows.forEach(r=>{let id=r.map;const isNew=!id;
+    if(isNew){id=uid('DR');B.ops.push({t:'Drugs',op:'insert',row:{id,code:'K'+String(++seq).padStart(4,'0'),tmt:'',name:r.name,generic:'',type:'DRUG',category:r.category,unit:r.unit,price:r.price,min_stock:r.min,max_stock:r.max,location:'',note:'',active:'1',updated:today()}})}
+    else{const d=M.drug[id];const up={id,price:r.price,min_stock:r.min,max_stock:r.max,updated:today()};
+      if(nkey(d.name)!==nkey(r.name)&&nkey(aliasOf(d))!==nkey(r.name))up.note=(String(d.note||'').replace(/\s*\[แม่ข่าย:[^\]]*\]/,'')+' [แม่ข่าย:'+r.name+']').trim();B.ops.push({t:'Drugs',op:'update',row:up})}
+    r._id=id;
+    if(r.unit&&!units.has(r.unit)){units.add(r.unit);B.ops.push({t:'Units',op:'insert',row:{id:uid('U'),name:r.unit}})}
+    if(isNew&&r.open>0){const o=OB[r.sheet]||(OB[r.sheet]={no:obP+String(obN++).padStart(4,'0'),items:[]});
+      const lot_id=bIn(B,{drug_id:id,lot_no:PEND,exp:'',qty:r.open,cost:r.price,date:F,type:'OPENING',doc_no:o.no,dept:'ยอดยกมา',note});o.items.push({drug_id:id,lot_id,lot_no:PEND,exp:'',qty:r.open,cost:r.price})}
+    if(r.recv>0){const lid=bIn(B,{drug_id:id,lot_no:PEND,exp:'',qty:r.recv,cost:r.price,date:r.rdate||P.rdate,type:'RECEIVE',doc_no:doc,dept:P.from,note});const dl=DB.Lots.find(l=>l.id===lid);if(dl)local[lid]=qtyOf(dl)+r.recv}
+    if(r.issue>0){let need=r.issue;
+      const lots=[...DB.Lots.filter(l=>l.drug_id===id),...B.newLots.filter(l=>l.drug_id===id)].filter(l=>qtyOf(l)>0)
+        .sort((a,b)=>((daysTo(a.exp)<0)-(daysTo(b.exp)<0))||String(a.exp||'9').localeCompare(String(b.exp||'9')));
+      for(const l of lots){if(need<=1e-9)break;const q=Math.min(need,qtyOf(l));bOut(B,{lot_id:l.id,qty:q,type:'ISSUE',doc_no:doc,date:E,dept:P.to,note});local[l.id]=qtyOf(l)-q;need-=q}
+      if(need>1e-9)throw new Error(`${r.name}: ยอดคงเหลือไม่พอจ่าย (ขาด ${fmt(need)})`)}
+  });
+  }catch(e){toast(e.message,'err');return false}
+  Object.keys(OB).forEach(sn=>{const o=OB[sn];B.ops.push({t:'Openings',op:'insert',row:{id:uid('OB'),doc_no:o.no,date:F,fy:fyOf(F),user:user(),note:note+' — '+sn,auto:'0',total:o.items.reduce((s,i)=>s+i.qty*i.cost,0),items:o.items}})});
+  bAudit(B,'นำเข้าใบเบิกแม่ข่าย',doc,`${P.file} · ${P.rows.length} รายการ`);
+  const ok=await commit(B.ops,`นำเข้า ${doc} เรียบร้อย`);if(!ok)return false;
+  idx();const bad=[];let vf=0,vs=0;P.rows.forEach(r=>{const s=balBefore(r._id,E,true);vf+=r.bal*r.price;vs+=s*r.price;if(Math.abs(s-r.bal)>1e-6)bad.push({name:r.name,file:r.bal,sys:s})});
+  UI.mi.result={doc,n:P.rows.length,end:E,bad,vfile:vf,vsys:vs};UI.mi.pv=null;render();return true}
+
+/* ระบุเลขล็อต / วันหมดอายุ (ใช้กับล็อต "รอระบุ" และแยกล็อต) */
+function lotForm(lotId){const l=DB.Lots.find(x=>x.id===lotId);const d=M.drug[l.drug_id]||{};
+  openModal({title:'ระบุเลขล็อต / วันหมดอายุ',size:'m',body:`<p style="margin-top:0"><b>${esc(d.name)}</b><br>ล็อตปัจจุบัน <b>${esc(l.lot_no)}</b> · หมดอายุ ${thd(l.exp)} · คงเหลือ <b>${fmt(l.qty)} ${esc(d.unit)}</b></p>
+   <div class="grid gap-3" style="grid-template-columns:1fr 1fr 1fr"><div><label class="l">เลขล็อต *</label><input class="inp" id="lfN" value="${l.lot_no===PEND?'':esc(l.lot_no)}"></div><div><label class="l">วันหมดอายุ *</label><input class="inp" type="date" id="lfE" value="${esc(l.exp)}"></div><div><label class="l">จำนวนของล็อตนี้</label><input class="inp" type="number" step="any" min="0" id="lfQ" value="${esc(l.qty)}"></div></div>
+   <p style="font-size:12.5px;color:#64748b;margin-bottom:0">ถ้ายาที่มีอยู่มีหลายล็อต ให้ใส่จำนวนเฉพาะของล็อตนี้ ระบบจะแยกออกเป็นล็อตใหม่ ส่วนที่เหลือยังอยู่ในล็อตเดิม แล้วกดปุ่มนี้อีกครั้งเพื่อระบุล็อตถัดไป</p>`,
+   ok:()=>{const no=$('#lfN').value.trim(),exp=$('#lfE').value,q=num($('#lfQ').value),cur=num(l.qty);
+    if(!no||no===PEND){toast('กรุณาระบุเลขล็อต','err');return false}if(!exp){toast('กรุณาระบุวันหมดอายุ','err');return false}
+    if(q<=0||q>cur+1e-9){toast('จำนวนต้องมากกว่า 0 และไม่เกิน '+fmt(cur),'err');return false}
+    const B=Batch();const tgt=DB.Lots.find(x=>x.id!==l.id&&x.drug_id===l.drug_id&&String(x.lot_no)===no&&String(x.exp)===exp);
+    if(!tgt&&Math.abs(q-cur)<1e-9){B.ops.push({t:'Lots',op:'update',row:{id:l.id,lot_no:no,exp}});
+      DB.Txns.filter(t=>t.lot_id===l.id).forEach(t=>B.ops.push({t:'Txns',op:'update',row:{id:t.id,lot_no:no,exp}}));
+      bAudit(B,'ระบุเลขล็อต',(d.code||'')+' / '+no,`${l.lot_no} → ${no} หมดอายุ ${exp}`);return commit(B.ops,'บันทึกเลขล็อตแล้ว')}
+    const doc='LOT-'+today().replace(/-/g,'');
+    bOut(B,{lot_id:l.id,qty:q,type:'ADJUST',doc_no:doc,dept:'แยกล็อต',note:'ย้ายไปล็อต '+no});
+    bIn(B,{drug_id:l.drug_id,lot_no:no,exp,qty:q,cost:l.cost,location:l.location,date:today(),type:'ADJUST',doc_no:doc,dept:'แยกล็อต',note:'ย้ายจากล็อต '+l.lot_no});
+    bAudit(B,'แยกล็อต',(d.code||'')+' / '+no,`${fmt(q)} จาก ${l.lot_no}`);return commit(B.ops,'แยกล็อตแล้ว')}})}
 
 /* ---------- IoT ---------- */
 function sensorBadge(s){if(!s.last_ts)return '<span class="bd bd-s">ไม่มีข้อมูล</span>';const age=(Date.now()-new Date(s.last_ts).getTime())/6e4;if(age>90)return '<span class="bd bd-s">ขาดการเชื่อมต่อ</span>';
