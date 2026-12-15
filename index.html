@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>คลังยา รพ.สต.</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f5c2e">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="คลังยา">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <style>
 :root{--g:#1f5c2e;--g2:#2e7d32;--gl:#eef7f0;--side:#1e293b;--ink:#0f172a;--mut:#64748b;--line:#dbe7df}
 *{box-sizing:border-box}
@@ -98,11 +105,16 @@ table.tbl{width:100%;border-collapse:collapse}
 .hd2 span b{font-weight:700}
 .sig{display:grid;grid-template-columns:1fr 1fr;gap:26px 30px;margin-top:22px;font-size:14px}
 .sig div{line-height:1.7}
+.qr svg{width:100%;height:100%;display:block}
+.lbl{display:flex;gap:1.5mm;align-items:center;font-family:'Sarabun',sans-serif;color:#000;overflow:hidden;box-sizing:border-box;background:#fff}
+.lbl .nm{font-weight:700;line-height:1.12;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 #printArea{display:none}
 @media print{
   #app,#mRoot,#toast,#busy,#bnav{display:none!important}
   #printArea{display:block}
   #printArea .paper{box-shadow:none;padding:0;max-width:none}
+  #printArea .lbl{page-break-after:always;break-after:page}
+  #printArea .lbl:last-child{page-break-after:auto;break-after:auto}
   body{background:#fff}
 }
 @media (max-width:860px){
@@ -140,7 +152,7 @@ const PAGES=[['home','หน้าหลัก','house'],['recv','รับเ�
 const TABLES=['Drugs','Units','Locations','Depts','Lots','Txns','POs','Reqs','Openings','Audit','Sensors','Settings'];
 const TX={OPENING:['ยอดยกมา','bd-p'],RECEIVE:['รับเข้า','bd-g'],ISSUE:['เบิกจ่าย','bd-b'],RETURN:['รับคืน','bd-y'],ADJUST:['ปรับปรุงยอด','bd-o']};
 const PEND='รอระบุ'; // เลขล็อตชั่วคราว รอเจ้าหน้าที่ระบุภายหลัง
-const SIGN_DEF={gov_name:'องค์การบริหารส่วนจังหวัดสกลนคร',cost_center:'',issue_start:'2027-01-01',
+const SIGN_DEF={label_w:'50',label_h:'30',gov_name:'องค์การบริหารส่วนจังหวัดสกลนคร',cost_center:'',issue_start:'2027-01-01',
   sign_appr_n:'นางสาวสุปานี  โคตรวิชา',sign_appr_p:'พยาบาลวิชาชีพชำนาญการ',
   sign_req_n:'นางศิริพร  ทามี',sign_req_p:'นักวิชาการสาธารณสุขชำนาญการ',
   sign_pay_n:'นางสาวอรอนงค์  ขวาธิจักร',sign_pay_p:'นักวิชาการสาธารณสุข',
@@ -281,9 +293,12 @@ function parseGS1(raw){const out={raw:String(raw||'').trim(),gtin:'',lot:'',exp:
       if(s[i]===GS)i++}
     return out}
   return out}
-const bkey=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,'')||String(x||'').trim().toUpperCase();
+const bkey=x=>{const s=String(x||'').trim();return /^\d+$/.test(s)?(s.replace(/^0+/,'')||'0'):s.toUpperCase()};
+/* QR ของยาในระบบ: RX:<id> */
+const qrText=d=>'RX:'+d.id;
+function qrSvg(text,mm){try{const q=qrcode(0,'M');q.addData(text);q.make();return `<span class="qr" style="display:inline-block;width:${mm}mm;height:${mm}mm">${q.createSvgTag({cellSize:2,margin:0,scalable:true})}</span>`}catch(e){return ''}}
 const barcodesOf=d=>String(d.barcode||'').split(/[,\s]+/).map(s=>s.trim()).filter(Boolean);
-function findByCode(code){if(!code)return null;const k=bkey(code);return DB.Drugs.find(d=>barcodesOf(d).some(b=>bkey(b)===k))||DB.Drugs.find(d=>d.code&&bkey(d.code)===k)||null}
+function findByCode(code){if(!code)return null;const rx=String(code).trim().match(/^RX:(.+)$/i);if(rx)return M.drug[rx[1]]||DB.Drugs.find(d=>d.code===rx[1])||null;const k=bkey(code);return DB.Drugs.find(d=>barcodesOf(d).some(b=>bkey(b)===k))||DB.Drugs.find(d=>d.code&&String(d.code).toUpperCase()===String(code).trim().toUpperCase())||null}
 const Scan={inst:null,last:'',lastT:0,
   async load(){if(window.Html5Qrcode)return;await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';s.onload=res;s.onerror=()=>rej(new Error('โหลดตัวสแกนไม่สำเร็จ (ตรวจสอบอินเทอร์เน็ต)'));document.head.appendChild(s)})},
   async start(cb){try{await this.load();const F=Html5QrcodeSupportedFormats;
@@ -368,7 +383,7 @@ VIEWS.stock=()=>{const S=UI.st;const rows=stockRows();const size=60,pg=rows.slic
 function stPage(p){UI.st.page=p;render()}
 function drugView(id){const d=M.drug[id];if(!d)return;
   openModal({title:esc(d.name),size:'m',noOk:true,
-   extraFoot:`<button class="btn btn-o" onclick="scView('${id}')">${ic('file-text')} Stock Card</button>`,
+   extraFoot:`<button class="btn btn-gh" onclick="labelModal(['${id}'])">${ic('qr-code')} สติ๊กเกอร์ QR</button><button class="btn btn-o" onclick="scView('${id}')">${ic('file-text')} Stock Card</button>`,
    body:`<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
      <div class="kpi"><div class="t">คงเหลือรวม</div><div class="v">${fmt(M.stock[id]||0)} <span style="font-size:13px">${esc(d.unit)}</span></div></div>
      <div class="kpi"><div class="t">มูลค่า</div><div class="v" style="font-size:18px">${baht(M.value[id]||0)}</div></div>
@@ -427,7 +442,7 @@ function sc301(d,F,T,sheet){
   tx.filter(t=>!isOpen(t)&&String(t.date)<=T).forEach(t=>{const i=num(t.qty_in),o=num(t.qty_out),c=num(t.cost);q+=i-o;v+=(i-o)*c;
     rows.push(`<tr><td class="c">${thd(t.date)}</td><td>${esc(t.dept)}</td><td class="c">${t.lot_no===PEND?'':esc(t.lot_no)}</td><td class="c">${t.exp?thd(t.exp):''}</td><td class="r">${fmt(c,2)}</td><td class="r">${i?fmt(i):''}</td><td class="r">${i?fmt(i*c,2):''}</td><td class="r">${o?fmt(o):''}</td><td class="r">${o?fmt(o*c,2):''}</td><td class="r">${fmt(q)}</td><td class="r">${fmt(v,2)}</td><td style="font-size:11px">${esc(t.doc_no)}${t.note&&t.type!=='ISSUE'&&t.type!=='RECEIVE'?' '+esc(t.note):''}</td></tr>`)});
   for(let k=rows.length;k<14;k++)rows.push('<tr>'+'<td>&nbsp;</td>'.repeat(12)+'</tr>');
-  return `<div class="pb"><div style="display:flex;justify-content:space-between;align-items:baseline"><span></span><h2 style="margin:0">บัญชีเวชภัณฑ์ยา</h2><span>แบบ รบ 301</span></div>
+  return `<div class="pb"><div style="display:flex;justify-content:space-between;align-items:baseline"><span></span><h2 style="margin:0">บัญชีเวชภัณฑ์ยา</h2><span style="display:flex;gap:8px;align-items:flex-start">แบบ รบ 301 ${qrSvg(qrText(d),16)}</span></div>
   <div class="hd2"><span>แผ่นที่ <b>${esc(sheet)}</b></span><span>ส่วนราชการ <b>${esc(M.set.gov_name)}</b></span>
    <span>ประเภท <b>${esc(d.category)}</b></span><span>หน่วยงาน <b>${esc(M.set.org_name||'')}</b></span>
    <span>ชื่อหรือชนิดวัสดุ <b>${esc(d.name)}</b></span><span>ศูนย์ต้นทุน <b>${esc(M.set.cost_center)}</b></span>
@@ -435,17 +450,49 @@ function sc301(d,F,T,sheet){
    <span>หน่วยนับ <b>${esc(d.unit)}</b></span><span>จำนวนอย่างสูง <b>${num(d.max_stock)?fmt(d.max_stock):''}</b> &nbsp; จำนวนอย่างต่ำ <b>${num(d.min_stock)?fmt(d.min_stock):''}</b></span></div>
   <table><thead><tr><th rowspan="2" style="width:9%">วัน เดือน ปี</th><th rowspan="2" style="width:15%">รับจาก/จ่ายให้</th><th rowspan="2" style="width:9%">Lot No.</th><th rowspan="2" style="width:9%">Lot Exp.</th><th rowspan="2" style="width:7%">ราคาต่อหน่วย (บาท)</th><th colspan="2">รับ</th><th colspan="2">จ่าย</th><th colspan="2">คงเหลือ</th><th rowspan="2">หมายเหตุ</th></tr>
   <tr><th>จำนวน</th><th>ราคา</th><th>จำนวน</th><th>ราคา</th><th>จำนวน</th><th>ราคา</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`}
+const fyChips=(fn)=>{const f=fyOf(today());return [f,f-1].map(y=>`<button class="chip" type="button" onclick="${fn}(${y})">ปีงบ ${y}</button>`).join(' ')};
+function scFY(y){const[a,b]=fyRange(y);UI.sc.from=a;UI.sc.to=b<today()?b:today();if(MS&&MS.draw)MS.draw()}
+function pmFY(y){const[a,b]=fyRange(y);$('#pmF').value=a;$('#pmT').value=b<today()?b:today()}
 function scView(id){const d=M.drug[id];const S=UI.sc;
-  const draw=()=>{mBody(`<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px"><div><label class="l">ตั้งแต่วันที่</label><input class="inp" type="date" value="${S.from}" onchange="UI.sc.from=this.value;MS.draw()"></div><div><label class="l">ถึงวันที่</label><input class="inp" type="date" value="${S.to}" onchange="UI.sc.to=this.value;MS.draw()"></div><div><label class="l">แผ่นที่</label><input class="inp" value="${esc(S.pg)}" onchange="UI.sc.pg=this.value;MS.draw()"></div></div>
+  const draw=()=>{mBody(`<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px"><div><label class="l">ตั้งแต่วันที่</label><input class="inp" type="date" value="${S.from}" onchange="UI.sc.from=this.value;MS.draw()"></div><div><label class="l">ถึงวันที่</label><input class="inp" type="date" value="${S.to}" onchange="UI.sc.to=this.value;MS.draw()"></div><div><label class="l">แผ่นที่</label><input class="inp" value="${esc(S.pg)}" onchange="UI.sc.pg=this.value;MS.draw()"></div></div><div style="margin:-4px 0 12px">${fyChips('scFY')}</div>
    <div class="paperwrap"><div class="paper land">${sc301(d,S.from,S.to,S.pg)}</div></div>`)};
   openModal({title:'Stock Card (รบ 301) — '+esc(d.name),size:'w',noOk:true,state:{draw},extraFoot:`<button class="btn btn-gh" onclick="drugView('${id}')">‹ กลับ</button><button class="btn" onclick="printHTML(sc301(M.drug['${id}'],UI.sc.from,UI.sc.to,UI.sc.pg),true)">${ic('printer')} พิมพ์</button>`})}
 function scPrintMany(){const S=UI.sc;
-  openModal({title:'พิมพ์ Stock Card ทั้งชุด (รบ 301)',okText:'พิมพ์',body:`<div class="grid gap-3" style="grid-template-columns:1fr 1fr"><div><label class="l">ตั้งแต่วันที่</label><input class="inp" type="date" id="pmF" value="${S.from}"></div><div><label class="l">ถึงวันที่</label><input class="inp" type="date" id="pmT" value="${S.to}"></div></div>
+  openModal({title:'พิมพ์ Stock Card ทั้งชุด (รบ 301)',okText:'พิมพ์',body:`<div class="grid gap-3" style="grid-template-columns:1fr 1fr"><div><label class="l">ตั้งแต่วันที่</label><input class="inp" type="date" id="pmF" value="${S.from}"></div><div><label class="l">ถึงวันที่</label><input class="inp" type="date" id="pmT" value="${S.to}"></div></div><div style="margin-top:8px">${fyChips('pmFY')}</div>
    <label style="display:flex;gap:8px;margin-top:12px;align-items:center"><input type="checkbox" id="pmM" checked> เฉพาะยาที่มีความเคลื่อนไหว หรือมียาคงเหลือ</label>
    <p class="sub2">พิมพ์ตามตัวกรองที่เลือกในหน้าสต็อก (${STF.find(x=>x[0]===UI.st.f)[1]}${UI.st.q?' · ค้นหา "'+esc(UI.st.q)+'"':''}) · 1 รายการต่อ 1 หน้า A4 แนวนอน</p>`,
    ok:()=>{const F=$('#pmF').value,T=$('#pmT').value,only=$('#pmM').checked;UI.sc.from=F;UI.sc.to=T;
      const ds=stockRows().filter(d=>!only||(M.stock[d.id]||0)>0||DB.Txns.some(t=>t.drug_id===d.id&&t.date>=F&&t.date<=T));
      if(!ds.length){toast('ไม่มีรายการ','err');return false}printHTML(ds.map((d,i)=>sc301(d,F,T,String(i+1))).join(''),true)}})}
+
+/* =========================================================
+   สติ๊กเกอร์ QR (เครื่องพิมพ์ฉลากแบบม้วน: 1 ดวงต่อ 1 หน้า)
+   ========================================================= */
+const lblW=()=>num(M.set.label_w)||50,lblH=()=>num(M.set.label_h)||30;
+function labelHTML(d){const W=lblW(),H=lblH(),q=Math.max(10,Math.min(H,W*0.55)-3);const fs=Math.max(6,Math.min(10,H/3.4));
+  return `<div class="lbl" style="width:${W}mm;height:${H}mm;padding:1.5mm">${qrSvg(qrText(d),q)}<div style="flex:1;min-width:0">
+   <div class="nm" style="font-size:${fs}pt">${esc(d.name)}</div><div style="font-size:${fs*0.78}pt;margin-top:.6mm">${esc(d.code)} · ${esc(d.unit)}</div>
+   ${H>=25?`<div style="font-size:${fs*0.7}pt;color:#333">${esc(d.category||'')}</div>`:''}</div></div>`}
+function printLabels(list){$('#printArea').innerHTML=`<style>@page{size:${lblW()}mm ${lblH()}mm;margin:0}body{margin:0}</style>`+list.map(labelHTML).join('');setTimeout(()=>window.print(),200)}
+/* ids: เลือกไว้ล่วงหน้า (เช่น จากหน้ารายละเอียดยา) · preset 'nobc' = เลือกยาที่ยังไม่มีบาร์โค้ด */
+function labelModal(ids,preset){
+  const all=stockDrugs().sort((a,b)=>String(a.category).localeCompare(String(b.category),'th')||String(a.name).localeCompare(String(b.name),'th'));
+  const sel={};(ids||(preset==='nobc'?all.filter(d=>!barcodesOf(d).length).map(d=>d.id):[])).forEach(i=>sel[i]=1);
+  const cats=[...new Set(all.map(d=>d.category).filter(Boolean))];
+  openModal({title:ic('qr-code',18)+' พิมพ์สติ๊กเกอร์ QR',size:'w',okText:'พิมพ์',state:{sel,q:'',cat:'',copies:1,
+   draw(){const S=MS;const list=all.filter(d=>(!S.cat||d.category===S.cat)&&(!S.q||(d.code+' '+d.name).toLowerCase().includes(S.q.toLowerCase())));
+    const chosen=all.filter(d=>S.sel[d.id]);S.list=list;
+    mBody(`<div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+     <div><div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><input class="inp inp-s" style="flex:1;min-width:140px" id="lbq" placeholder="ค้นหา..." value="${esc(S.q)}" oninput="MS.q=this.value;MS.draw();const e=$('#lbq');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
+       <select class="inp inp-s" style="width:auto" onchange="MS.cat=this.value;MS.draw()"><option value="">ทุกหมวด</option>${cats.map(c=>`<option ${S.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap"><button class="chip" onclick="MS.list.forEach(d=>MS.sel[d.id]=1);MS.draw()">เลือกที่แสดง (${list.length})</button><button class="chip" onclick="stockDrugs().filter(d=>!barcodesOf(d).length).forEach(d=>MS.sel[d.id]=1);MS.draw()">+ ยาที่ไม่มีบาร์โค้ด</button><button class="chip" onclick="MS.sel={};MS.draw()">ล้าง</button></div>
+      <div class="tw" style="max-height:380px">${list.map(d=>`<label style="display:flex;gap:8px;padding:7px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;align-items:center"><input type="checkbox" ${S.sel[d.id]?'checked':''} onchange="if(this.checked)MS.sel['${d.id}']=1;else delete MS.sel['${d.id}'];MS.draw()"><span style="flex:1">${esc(d.name)} <span class="sub2">${esc(d.code)}</span></span>${barcodesOf(d).length?'<span class="bd bd-s">มีบาร์โค้ด</span>':''}</label>`).join('')||'<div class="empty">ไม่พบรายการ</div>'}</div></div>
+     <div><div style="display:flex;gap:10px;align-items:end;margin-bottom:10px;flex-wrap:wrap"><div><label class="l">ดวงละกี่ใบ</label><input class="inp inp-s" style="width:90px" type="number" min="1" value="${S.copies}" onchange="MS.copies=Math.max(1,parseInt(this.value)||1);MS.draw()"></div>
+       <div class="sub2">เลือก ${chosen.length} รายการ · รวม <b>${chosen.length*S.copies}</b> ดวง · ขนาด ${lblW()}×${lblH()} มม. <a style="color:#2563eb;cursor:pointer" onclick="closeModal();UI.set.tab='doc';go('set')">เปลี่ยนขนาด</a></div></div>
+      <div class="paperwrap" style="max-height:400px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start">${chosen.slice(0,30).map(d=>`<div style="box-shadow:0 1px 4px #0003">${labelHTML(d)}</div>`).join('')||'<div class="sub2" style="padding:20px">เลือกรายการทางซ้ายเพื่อดูตัวอย่าง</div>'}${chosen.length>30?`<div class="sub2">… และอีก ${chosen.length-30} รายการ</div>`:''}</div>
+      <p class="sub2">ติดสติ๊กเกอร์ที่ชั้นวาง/กล่องยา แล้วใช้ปุ่ม "สแกน" ในระบบสแกน QR ได้เหมือนบาร์โค้ด · ตั้งค่าเครื่องพิมพ์: ขนาดกระดาษตามฉลาก, ขอบ (margin) = ไม่มี, Scale 100%</p></div></div>`)}},
+   ok:()=>{const chosen=all.filter(d=>MS.sel[d.id]);if(!chosen.length){toast('กรุณาเลือกรายการ','err');return false}const n=MS.copies;
+     printLabels(chosen.flatMap(d=>Array(n).fill(d)));return false}})}
 
 /* ---------- นำเข้าใบเบิกแม่ข่าย (Excel รายเดือน: ยอดยกมา/ราคา/รับ/จ่าย/คงเหลือ) ---------- */
 const nkey=s=>String(s??'').replace(/\s+/g,' ').trim().toLowerCase();
@@ -613,8 +660,8 @@ VIEWS.set=()=>{const S=UI.set;
 function setDrugs(){const S=UI.set,q=S.q.toLowerCase();
   const list=DB.Drugs.filter(d=>d.type!=='PROCED'&&(!q||[d.code,d.name,d.generic,d.category,d.barcode].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(a.category).localeCompare(String(b.category),'th')||String(a.name).localeCompare(String(b.name),'th'));
   const size=60,pg=list.slice((S.page-1)*size,S.page*size);const nb=DB.Drugs.filter(d=>d.type!=='PROCED'&&d.active!=='0'&&!barcodesOf(d).length).length;
-  return `<div class="card" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="display:flex;gap:8px;flex:1;min-width:240px"><input class="inp" id="drq" placeholder="ค้นหาชื่อยา รหัส หมวด บาร์โค้ด..." value="${esc(S.q)}" oninput="UI.set.q=this.value;UI.set.page=1;rr()"><button class="btn" title="สแกนหา/ผูกบาร์โค้ด" onclick="scanDrug('สแกนหายา / ผูกบาร์โค้ด',id=>drugForm(id))">${ic('scan-line')}<span class="hide-m">สแกน</span></button></div><button class="btn btn-o" onclick="drugForm()">${ic('plus')} เพิ่มยา</button></div>
-  ${nb?`<div class="note" style="margin-bottom:12px">${ic('barcode',15)} ยังไม่ผูกบาร์โค้ด <b>${nb}</b> รายการ — กดปุ่ม "สแกน" แล้วสแกนกล่องยา ระบบจะถามว่าเป็นยาตัวไหนและจำไว้ให้</div>`:''}
+  return `<div class="card" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><div style="display:flex;gap:8px;flex:1;min-width:240px"><input class="inp" id="drq" placeholder="ค้นหาชื่อยา รหัส หมวด บาร์โค้ด..." value="${esc(S.q)}" oninput="UI.set.q=this.value;UI.set.page=1;rr()"><button class="btn" title="สแกนหา/ผูกบาร์โค้ด" onclick="scanDrug('สแกนหายา / ผูกบาร์โค้ด',id=>drugForm(id))">${ic('scan-line')}<span class="hide-m">สแกน</span></button></div><button class="btn btn-o" onclick="labelModal()">${ic('qr-code')} สติ๊กเกอร์ QR</button><button class="btn btn-o" onclick="drugForm()">${ic('plus')} เพิ่มยา</button></div>
+  ${nb?`<div class="note" style="margin-bottom:12px">${ic('barcode',15)} ยังไม่มีบาร์โค้ด <b>${nb}</b> รายการ — ถ้ากล่องมีบาร์โค้ด: กด "สแกน" เพื่อผูก · ถ้าไม่มีบาร์โค้ด: <a style="color:#2563eb;cursor:pointer" onclick="labelModal(null,'nobc')">พิมพ์สติ๊กเกอร์ QR</a> ไปติดที่ชั้น/กล่อง</div>`:''}
   <div class="tw"><table class="tbl tbl-sm"><thead><tr><th>รหัส</th><th>ชื่อยา / ขนาด</th><th class="hide-m">หมวด</th><th>หน่วย</th><th class="r">ราคา</th><th class="r hide-m">MIN/MAX</th><th class="c">บาร์โค้ด</th><th class="r">คงเหลือ</th></tr></thead><tbody>
   ${pg.map(d=>`<tr class="clk" style="${d.active==='0'?'opacity:.45':''}" onclick="drugForm('${d.id}')"><td class="mono">${esc(d.code)}</td><td><b>${esc(d.name)}</b>${d.generic?`<div class="sub2">${esc(d.generic)}</div>`:''}</td><td class="hide-m">${esc(d.category)}</td><td>${esc(d.unit)}</td><td class="r mono">${fmt(d.price,2)}</td><td class="r mono hide-m">${fmt(d.min_stock)} / ${fmt(d.max_stock)}</td><td class="c">${barcodesOf(d).length?`<span class="bd bd-g">${ic('barcode',12)} ${barcodesOf(d).length}</span>`:'<span class="bd bd-s">-</span>'}</td><td class="r mono">${fmt(M.stock[d.id]||0)}</td></tr>`).join('')||`<tr><td colspan="8">${emptyBox('pill','ยังไม่มีรายชื่อยา','นำเข้าจากไฟล์แม่ข่ายที่เมนู "รับเข้าคลัง" หรือกด "เพิ่มยา"')}</td></tr>`}
   </tbody></table></div>${pager(list.length,S.page,size,'setPage')}`}
@@ -639,9 +686,10 @@ function dfScan(){if($('#qr')){Scan.stop();$('#qr').remove();return}$('#mBody').
 function setDoc(){const s=M.set;const f=(k,lb)=>`<div><label class="l">${lb}</label><input class="inp" id="sd_${k}" value="${esc(s[k]||'')}"></div>`;
   const pair=(k,lb)=>`<div class="card" style="padding:12px"><b style="font-size:13.5px">${lb}</b><div class="grid gap-2" style="margin-top:8px">${f(k+'_n','ชื่อ-สกุล')}${f(k+'_p','ตำแหน่ง')}</div></div>`;
   return `<div class="card"><div class="sec">หัวเอกสาร (Stock Card รบ 301 / ใบเบิก)</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${f('gov_name','ส่วนราชการ')}${f('org_name','หน่วยงาน')}${f('cost_center','ศูนย์ต้นทุน')}<div><label class="l">วันเริ่มใช้ใบเบิกวันศุกร์ในระบบ</label><input class="inp" type="date" id="sd_issue_start" value="${esc(s.issue_start||'')}"><div class="sub2">ใบเบิกแม่ข่ายตั้งแต่เดือนนี้ไป นำเข้าเฉพาะยอดรับ</div></div></div>
+   <div class="sec" style="margin-top:18px">ขนาดสติ๊กเกอร์ (เครื่องพิมพ์ฉลาก)</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:420px">${f('label_w','กว้าง (มม.)')}${f('label_h','สูง (มม.)')}</div>
    <div class="sec" style="margin-top:18px">ผู้ลงนามในใบเบิก</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${pair('sign_appr','ผู้อนุมัติ')}${pair('sign_req','ผู้เบิก')}${pair('sign_pay','ผู้จ่าย')}${pair('sign_rcv','ผู้รับ')}</div>
    <button class="btn" style="margin-top:14px" onclick="saveDoc()">${ic('save')} บันทึก</button></div>`}
-function saveDoc(){const keys=['gov_name','org_name','cost_center','issue_start',...['sign_appr','sign_req','sign_pay','sign_rcv'].flatMap(k=>[k+'_n',k+'_p'])];
+function saveDoc(){const keys=['gov_name','org_name','cost_center','issue_start','label_w','label_h',...['sign_appr','sign_req','sign_pay','sign_rcv'].flatMap(k=>[k+'_n',k+'_p'])];
   commit(keys.filter(k=>$('#sd_'+k).value.trim()!==(M.set[k]||'')).map(k=>setOp(k,$('#sd_'+k).value.trim())),'บันทึกแล้ว')}
 function setConn(){return `<div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
   <div class="card"><div class="sec">${ic('plug',16)} การเชื่อมต่อ Google Sheets ${isDemo()?'<span class="bd bd-b">โหมดทดลอง</span>':'<span class="bd bd-g">เชื่อมต่อแล้ว</span>'}</div>
@@ -651,6 +699,8 @@ function setConn(){return `<div class="grid gap-4" style="grid-template-columns:
   <div class="card"><div class="sec">${ic('user',16)} ผู้ใช้งานเครื่องนี้</div><label class="l">ชื่อ (บันทึกเป็นผู้ทำรายการ)</label><input class="inp" id="cfUser" value="${esc(CFG.user||'')}"><button class="btn" style="margin-top:12px" onclick="CFG.user=$('#cfUser').value.trim();saveCfg();toast('บันทึกแล้ว');render()">${ic('save')} บันทึก</button></div>
   <div class="card"><div class="sec">${ic('send',16)} แจ้งเตือน Telegram</div><p class="sub2" style="margin-top:0">ส่งรายการยาใกล้หมดอายุทุกวันศุกร์ 08:00 (ตั้งเวลาใน Apps Script: setupWeeklyExpiryAlert)</p>
    <div class="grid gap-2"><input class="inp" id="tgT" placeholder="${esc(M.set.tg_token?'Bot Token (ตั้งค่าแล้ว)':'Bot Token')}"><input class="inp" id="tgC" placeholder="Chat ID" value="${esc(M.set.tg_chat||'')}"></div><button class="btn" style="margin-top:10px" onclick="saveTg()">${ic('save')} บันทึก</button></div>
+  <div class="card"><div class="sec">${ic('smartphone',16)} ติดตั้งเป็นแอป</div><p class="sub2" style="margin-top:0">เพิ่มไอคอนบนหน้าจอมือถือ/แท็บเล็ต/คอมพิวเตอร์ เปิดเต็มจอเหมือนแอป</p>
+   ${window.__bip?`<button class="btn" onclick="installApp()">${ic('download')} ติดตั้งแอป</button>`:`<div class="sub2">${matchMedia('(display-mode: standalone)').matches?'✅ ใช้งานแบบแอปอยู่แล้ว':'Android/Chrome: เมนู ⋮ › "ติดตั้งแอป" หรือ "เพิ่มลงหน้าจอหลัก"<br>iPhone/iPad (Safari): ปุ่มแชร์ › "เพิ่มไปยังหน้าจอโฮม"'}</div>`}</div>
   <div class="card"><div class="sec">${ic('database-backup',16)} สำรองข้อมูล</div><p class="sub2" style="margin-top:0">ดาวน์โหลดทุกตารางเป็น Excel</p><button class="btn btn-o" onclick="backupXlsx()">${ic('download')} ดาวน์โหลด</button>
    ${isDemo()?`<button class="btn btn-gh" style="margin-left:6px" onclick="confirmBox('ล้างข้อมูลทดลอง','ข้อมูลทดลองในเบราว์เซอร์นี้จะถูกแทนที่ด้วยตัวอย่างใหม่',()=>{Mock.save(seedDemo());boot();return true})">รีเซ็ตข้อมูลทดลอง</button>`:''}</div></div>`}
 async function saveConn(){CFG.api=$('#cfApi').value.trim();CFG.key=$('#cfKey').value.trim();saveCfg();await boot();if(!isDemo())toast('เชื่อมต่อแล้ว')}
@@ -671,6 +721,9 @@ function seedDemo(){const save=DB;DB=normalize({});
 
 /* ---------- start ---------- */
 async function boot(){busy(true);try{DB=normalize(await API.call('bootstrap'))}catch(e){toast('เชื่อมต่อฐานข้อมูลไม่สำเร็จ: '+e.message,'err');DB=normalize({})}finally{busy(false)}render();if(!CFG.user)askUser()}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__bip=e;if(UI.page==='set')render()});
+async function installApp(){const e=window.__bip;if(!e)return;e.prompt();await e.userChoice;window.__bip=null;render()}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#mRoot').classList.contains('on'))closeModal()});
 boot();
 
