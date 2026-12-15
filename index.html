@@ -125,6 +125,7 @@ table.tbl{width:100%;border-collapse:collapse}
   #bnav div.on{color:var(--g);font-weight:700;background:#f0fdf4}
   #bnav svg{width:22px;height:22px}
   .ph h1{font-size:18px}
+  #toast{bottom:84px;right:10px;left:10px}
   .hide-m{display:none}
 }
 </style>
@@ -152,7 +153,7 @@ const PAGES=[['home','หน้าหลัก','house'],['recv','รับเ�
 const TABLES=['Drugs','Units','Locations','Depts','Lots','Txns','POs','Reqs','Openings','Audit','Sensors','Settings'];
 const TX={OPENING:['ยอดยกมา','bd-p'],RECEIVE:['รับเข้า','bd-g'],ISSUE:['เบิกจ่าย','bd-b'],RETURN:['รับคืน','bd-y'],ADJUST:['ปรับปรุงยอด','bd-o']};
 const PEND='รอระบุ'; // เลขล็อตชั่วคราว รอเจ้าหน้าที่ระบุภายหลัง
-const SIGN_DEF={label_w:'50',label_h:'30',gov_name:'องค์การบริหารส่วนจังหวัดสกลนคร',cost_center:'',issue_start:'2027-01-01',
+const SIGN_DEF={sub_name:'ห้องจ่ายยา รพ.สต.',label_w:'50',label_h:'30',gov_name:'องค์การบริหารส่วนจังหวัดสกลนคร',cost_center:'',issue_start:'2027-01-01',
   sign_appr_n:'นางสาวสุปานี  โคตรวิชา',sign_appr_p:'พยาบาลวิชาชีพชำนาญการ',
   sign_req_n:'นางศิริพร  ทามี',sign_req_p:'นักวิชาการสาธารณสุขชำนาญการ',
   sign_pay_n:'นางสาวอรอนงค์  ขวาธิจักร',sign_pay_p:'นักวิชาการสาธารณสุข',
@@ -646,10 +647,105 @@ function recvForm(id,p){p=p||{};const d=id?M.drug[id]:null;
 
 
 /* =========================================================
-   ใบเบิกวันศุกร์ (ขั้นที่ 3 — กำลังพัฒนา)
+   ใบเบิกวันศุกร์: คลังใหญ่ → คลังย่อย (ห้องจ่ายยา)
+   สถานะ: DRAFT (ร่าง ยังไม่ตัดสต็อก) → DONE (จ่ายแล้ว ตัดสต็อก FEFO) / CANCELLED (ยกเลิก คืนยาเข้าล็อตเดิม)
    ========================================================= */
-VIEWS.req=()=>head('clipboard-list','ใบเบิกวันศุกร์','เบิกยาจากคลังใหญ่ไปคลังย่อย (ห้องจ่ายยา)')+
-  `<div class="card">${emptyBox('hammer','อยู่ระหว่างพัฒนา (ขั้นที่ 3)','สแกน/ค้นยา → ใส่จำนวน → ระบบตัดล็อตที่หมดอายุก่อน (FEFO) → พิมพ์ใบเบิกตามแบบของ รพ.สต.')}</div>`;
+const RQS={DRAFT:['ร่าง','bd-s'],DONE:['จ่ายแล้ว','bd-g'],CANCELLED:['ยกเลิก','bd-r'],PENDING:['รอ (ระบบเดิม)','bd-y'],SHIPPED:['จ่ายแล้ว','bd-g'],RECEIVED:['จ่ายแล้ว','bd-g']};
+const RQ_LOCAL='rx_rq_draft';
+UI.rq={f:'ALL',ed:JSON.parse(store.get(RQ_LOCAL)||'null')};
+const subName=()=>M.set.sub_name||'ห้องจ่ายยา รพ.สต.';
+/* ล็อตที่จ่ายได้: ยังไม่หมดอายุ เรียงหมดอายุก่อน (ล็อตที่ยังไม่ระบุ Exp อยู่ท้าย) */
+function lotsFEFO(id){return DB.Lots.filter(l=>l.drug_id===id&&num(l.qty)>0&&daysTo(l.exp)>=0).sort((a,b)=>String(a.exp||'9').localeCompare(String(b.exp||'9')))}
+const availOf=id=>lotsFEFO(id).reduce((s,l)=>s+num(l.qty),0);
+function allocate(id,qty){let need=num(qty);const out=[];for(const l of lotsFEFO(id)){if(need<=1e-9)break;const q=Math.min(need,num(l.qty));out.push({lot_id:l.id,lot_no:l.lot_no,exp:l.exp,qty:q,cost:num(l.cost)});need-=q}return{alloc:out,short:Math.max(0,need)}}
+const giveOf=r=>r.gm?num(r.give):Math.min(num(r.qty),availOf(r.drug_id));
+function rqSave(){store.set(RQ_LOCAL,JSON.stringify(UI.rq.ed))}
+
+VIEWS.req=()=>UI.rq.ed?rqEditor():rqList();
+function rqList(){const S=UI.rq;const rows=DB.Reqs.filter(r=>S.f==='ALL'||(S.f==='DONE'?['DONE','SHIPPED','RECEIVED'].includes(r.status):r.status===S.f)).sort((a,b)=>String(b.date+b.req_no).localeCompare(a.date+a.req_no));
+  const val=r=>(r.items||[]).reduce((s,i)=>s+(i.alloc||[]).reduce((t,a)=>t+num(a.qty)*num(a.cost),0),0);
+  return head('clipboard-list','ใบเบิกวันศุกร์','เบิกยาจากคลังใหญ่ไป '+esc(subName())+' · ระบบตัดล็อตที่หมดอายุก่อน (FEFO) ให้อัตโนมัติ')+
+  `<div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:14px">
+    <div class="big" onclick="rqNew()">${ic('file-plus')}สร้างใบเบิกใหม่<span class="sub2" style="font-weight:400">สแกน / ค้นหายา</span></div>
+    <div class="big" onclick="rqNew(true)">${ic('copy')}ใช้รายการเดิม<span class="sub2" style="font-weight:400">ดึงรายการจากใบเบิกครั้งก่อน</span></div></div>
+  <div class="card" style="margin-bottom:12px;display:flex;gap:6px;flex-wrap:wrap">${[['ALL','ทั้งหมด'],['DRAFT','ร่าง'],['DONE','จ่ายแล้ว'],['CANCELLED','ยกเลิก']].map(([f,l])=>`<button class="chip ${S.f===f?'on':''}" onclick="UI.rq.f='${f}';render()">${l}</button>`).join('')}</div>
+  <div class="tw"><table class="tbl"><thead><tr><th>วันที่</th><th>เลขที่</th><th class="r">รายการ</th><th class="r hide-m">มูลค่า</th><th class="c">สถานะ</th><th class="c">จัดการ</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${thd(r.date)}</td><td class="mono">${esc(r.req_no)}<div class="sub2" style="font-family:inherit">${esc(r.requester||'')}</div></td><td class="r">${(r.items||[]).length}</td><td class="r mono hide-m">${fmt(val(r),2)}</td><td class="c">${bd(RQS[r.status]||[r.status,'bd-s'])}</td>
+   <td class="c" style="white-space:nowrap">${r.status==='DRAFT'?`<button class="btn btn-s" onclick="rqOpen('${r.id}')">${ic('pencil')} ทำต่อ</button>`:''}
+    <button class="ib" title="พิมพ์" onclick="rqView('${r.id}')">${ic('printer')}</button>
+    ${r.status!=='CANCELLED'?`<button class="ib r" title="${r.status==='DRAFT'?'ลบร่าง':'ยกเลิก (คืนยาเข้าคลัง)'}" onclick="rqCancel('${r.id}')">${ic('x')}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6">${emptyBox('inbox','ยังไม่มีใบเบิก','กด "สร้างใบเบิกใหม่" เพื่อเริ่ม')}</td></tr>`}
+  </tbody></table></div>`}
+function rqNew(copyLast){
+  if(UI.rq.ed&&UI.rq.ed.rows.length&&!confirm('มีใบเบิกที่ทำค้างไว้ ต้องการเริ่มใหม่หรือไม่? (ร่างเดิมที่ยังไม่บันทึกจะหายไป)'))return;
+  let rows=[];if(copyLast){const last=DB.Reqs.filter(r=>r.status!=='CANCELLED'&&r.status!=='DRAFT').sort((a,b)=>String(b.date+b.req_no).localeCompare(a.date+a.req_no))[0];
+    if(!last)return toast('ยังไม่มีใบเบิกที่จ่ายแล้วให้ดึงรายการ','err');rows=(last.items||[]).filter(i=>M.drug[i.drug_id]).map(i=>({drug_id:i.drug_id,qty:num(i.qty)}));toast('ดึง '+rows.length+' รายการจาก '+last.req_no+' — ตรวจจำนวนอีกครั้ง')}
+  UI.rq.ed={id:'',date:today(),requester:M.set.sign_req_n||'',note:'',rows};rqSave();render()}
+function rqOpen(id){const r=DB.Reqs.find(x=>x.id===id);UI.rq.ed={id:r.id,req_no:r.req_no,date:r.date,requester:r.requester||'',note:r.note||'',rows:(r.items||[]).map(i=>({drug_id:i.drug_id,qty:num(i.qty),give:i.approved,gm:i.approved!=null&&i.approved!==''&&num(i.approved)!==num(i.qty),note:i.note||''}))};rqSave();render()}
+function rqAdd(id,inc){const E=UI.rq.ed;if(!E)return;const r=E.rows.find(x=>x.drug_id===id);
+  if(r){r.qty=num(r.qty)+(inc||1)}else E.rows.push({drug_id:id,qty:inc||1});rqSave();render();
+  const i=E.rows.findIndex(x=>x.drug_id===id);setTimeout(()=>{const e=document.getElementById('rqq'+i);if(e&&!$('#mRoot.on'))e.select()},30)}
+function rqSet(i,k,v){const r=UI.rq.ed.rows[i];if(k==='give'){r.give=v;r.gm=v!==''}else r[k]=v;rqSave();rr()}
+function rqDel(i){UI.rq.ed.rows.splice(i,1);rqSave();render()}
+function rqScan(){openScan('สแกนยาที่จะเบิก (สแกนต่อเนื่องได้)',p=>{const code=p.gtin||p.raw;const d=findByCode(code);
+  if(d){if(d.active==='0'){toast(d.name+' ถูกตั้งเป็นเลิกใช้','err');return false}rqAdd(d.id);const r=UI.rq.ed.rows.find(x=>x.drug_id===d.id);toast(`✓ ${d.name} (ขอเบิก ${fmt(r.qty)})`);return false}
+  setTimeout(()=>bindBarcode(code,id=>{rqAdd(id);setTimeout(rqScan,300)}),0);return true},'สแกนกล่องยา/สติ๊กเกอร์ QR · สแกนซ้ำยาเดิม = เพิ่มจำนวนขอเบิกทีละ 1 · ปิดหน้านี้เมื่อสแกนครบ แล้วแก้จำนวนในตาราง')}
+function rqPick(v){const id=drugFromLabel(v);if(!id)return toast('ไม่พบยานี้ — เลือกจากรายการ','err');$('#rqPick').value='';rqAdd(id)}
+function rqEditor(){const E=UI.rq.ed;let short=0,tot=0;
+  const rows=E.rows.map((r,i)=>{const d=M.drug[r.drug_id]||{};const av=availOf(r.drug_id);const g=giveOf(r);const{alloc,short:sh}=allocate(r.drug_id,g);if(sh>0)short++;
+    const v=alloc.reduce((s,a)=>s+a.qty*a.cost,0);tot+=v;
+    const lots=alloc.map(a=>`<div style="white-space:nowrap">${a.lot_no===PEND?'<span class="bd bd-o">รอระบุ</span>':esc(a.lot_no)} ${a.exp?expBadge(a.exp):''} ×${fmt(a.qty)}</div>`).join('');
+    return `<tr><td class="c">${i+1}</td><td><b>${esc(d.name||r.drug_id)}</b><div class="sub2">${esc(d.code||'')} · คงคลังใช้ได้ <b style="color:${av<num(r.qty)?'#b91c1c':'#166534'}">${fmt(av)}</b> ${esc(d.unit||'')}</div></td>
+     <td><input class="inp inp-s r" style="width:80px" type="number" min="0" step="any" id="rqq${i}" value="${esc(r.qty)}" onchange="rqSet(${i},'qty',this.value)"></td>
+     <td><input class="inp inp-s r" style="width:80px;${r.gm?'background:#fffbeb':''}" type="number" min="0" step="any" id="rqg${i}" value="${esc(g)}" title="ค่าเริ่มต้น = จำนวนขอเบิก (ไม่เกินคงคลัง)" onchange="rqSet(${i},'give',this.value)">${sh>0?`<div style="color:#b91c1c;font-size:11.5px">ขาด ${fmt(sh)}</div>`:''}</td>
+     <td style="font-size:12.5px">${lots||'<span class="sub2">-</span>'}</td><td><input class="inp inp-s" style="min-width:110px" value="${esc(r.note||'')}" onchange="rqSet(${i},'note',this.value)"></td>
+     <td class="c"><button class="ib r" onclick="rqDel(${i})">${ic('trash-2')}</button></td></tr>`}).join('');
+  return head('clipboard-list',E.id?'ใบเบิก '+esc(E.req_no||'')+' (ร่าง)':'ใบเบิกใหม่','จ่ายให้ '+esc(subName())+' · กรอกจำนวนขอเบิก ระบบเสนอจำนวนจ่ายและล็อตให้',`<button class="btn btn-gh" onclick="rqClose()">${ic('arrow-left')} กลับ</button>`)+
+  `<div class="card" style="margin-bottom:12px"><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    <div><label class="l">วันที่เบิก</label><input class="inp" type="date" value="${esc(E.date)}" onchange="UI.rq.ed.date=this.value;rqSave()"></div>
+    <div><label class="l">ผู้เบิก</label><input class="inp" value="${esc(E.requester)}" onchange="UI.rq.ed.requester=this.value;rqSave()"></div>
+    <div><label class="l">หมายเหตุ</label><input class="inp" value="${esc(E.note)}" onchange="UI.rq.ed.note=this.value;rqSave()"></div></div></div>
+  <div class="card" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button class="btn btn-b" onclick="rqScan()">${ic('scan-line')} สแกนเพิ่มยา</button>
+    <div style="display:flex;gap:8px;flex:1;min-width:240px">${drugDatalist()}<input class="inp" id="rqPick" list="dl-drugs" placeholder="หรือพิมพ์ค้นหาชื่อยา แล้วกด Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();rqPick(this.value)}" onchange="if(drugFromLabel(this.value))rqPick(this.value)"></div></div>
+  <div class="tw"><table class="tbl tbl-sm"><thead><tr><th>#</th><th>รายการยา</th><th>ขอเบิก</th><th>จ่าย</th><th>ล็อตที่จะตัด (FEFO)</th><th>หมายเหตุ</th><th></th></tr></thead><tbody>
+   ${rows||`<tr><td colspan="7">${emptyBox('scan-line','ยังไม่มีรายการ','กด "สแกนเพิ่มยา" หรือพิมพ์ค้นหาชื่อยา')}</td></tr>`}</tbody></table></div>
+  <div class="card" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+   <span>${E.rows.length} รายการ · มูลค่าจ่าย <b class="mono">${baht(tot)}</b>${short?` · <b style="color:#b91c1c">คงคลังไม่พอ ${short} รายการ</b>`:''}</span>
+   <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-o" onclick="rqCommit(false)">${ic('save')} บันทึกร่าง</button><button class="btn" ${!E.rows.length||short?'disabled':''} onclick="rqCommit(true)">${ic('check')} ยืนยันจ่าย (ตัดสต็อก)</button></span></div>`}
+function rqClose(){if(UI.rq.ed&&UI.rq.ed.rows.length&&!confirm('ออกจากหน้านี้? ข้อมูลที่ยังไม่ได้บันทึกร่างจะหายไป'))return;UI.rq.ed=null;rqSave();render()}
+function rqCommit(done){const E=UI.rq.ed;const rows=E.rows.filter(r=>M.drug[r.drug_id]&&(num(r.qty)>0||num(giveOf(r))>0));if(!rows.length)return toast('ยังไม่มีรายการ','err');if(!E.date)return toast('กรุณาระบุวันที่','err');
+  const go2=()=>{const B=Batch();const no=E.req_no||nextNo('RQ','Reqs','req_no',E.date);const id=E.id||uid('RQ');const items=[];
+    for(const r of rows){const g=num(giveOf(r));const it={drug_id:r.drug_id,qty:num(r.qty),approved:g,note:r.note||''};
+      if(done){const{alloc,short}=allocate(r.drug_id,g);if(short>0){toast(dname(r.drug_id)+' คงคลังไม่พอ','err');return false}
+        alloc.forEach(a=>bOut(B,{lot_id:a.lot_id,qty:a.qty,type:'ISSUE',doc_no:no,date:E.date,dept:subName()}));it.alloc=alloc}items.push(it)}
+    const row={id,req_no:no,date:E.date,kind:'ISSUE',dept:subName(),status:done?'DONE':'DRAFT',requester:E.requester,approver:done?(M.set.sign_appr_n||''):'',ship_date:done?E.date:'',recv_date:'',note:E.note,items};
+    B.ops.push({t:'Reqs',op:E.id?'update':'insert',row});if(done)bAudit(B,'จ่ายตามใบเบิก',no,`${items.length} รายการ`);
+    return commit(B.ops,done?`จ่ายตามใบเบิก ${no} แล้ว`:`บันทึกร่าง ${no} แล้ว`).then(ok=>{if(ok){UI.rq.ed=null;rqSave();render();if(done)setTimeout(()=>rqView(id),0)}return ok})};
+  if(!done)return go2();
+  confirmBox('ยืนยันจ่ายยาตามใบเบิก',`จ่าย ${rows.length} รายการ ให้ ${esc(subName())} วันที่ ${thd(E.date,1)}<br>ระบบจะตัดสต็อกจากล็อตที่หมดอายุก่อน (FEFO)`,go2,'ยืนยันจ่าย',false)}
+function rqCancel(id){const r=DB.Reqs.find(x=>x.id===id);
+  if(r.status==='DRAFT')return confirmBox('ลบร่างใบเบิก',`ลบร่าง ${esc(r.req_no)} ? (ยังไม่มีการตัดสต็อก)`,()=>commit([{t:'Reqs',op:'delete',id}],'ลบร่างแล้ว'),'ลบ');
+  openModal({title:'ยกเลิกใบเบิก '+esc(r.req_no),body:`<p style="margin-top:0">ระบบจะคืนยาที่จ่ายไปแล้วกลับเข้าล็อตเดิมในคลังใหญ่</p><label class="l">เหตุผลการยกเลิก *</label><input class="inp" id="rcW">`,okText:'ยืนยันยกเลิก',danger:true,
+   ok:()=>{const why=$('#rcW').value.trim();if(!why){toast('กรุณาระบุเหตุผล','err');return false}const B=Batch();
+    (r.items||[]).forEach(i=>(i.alloc||[]).forEach(a=>{if(DB.Lots.some(l=>l.id===a.lot_id))bOut(B,{lot_id:a.lot_id,qty:-num(a.qty),type:'ISSUE',doc_no:r.req_no,date:today(),dept:subName(),note:'ยกเลิกใบเบิก: '+why})}));
+    B.ops.push({t:'Reqs',op:'update',row:{id,status:'CANCELLED',note:(r.note?r.note+' | ':'')+'ยกเลิก: '+why}});bAudit(B,'ยกเลิกใบเบิก',r.req_no,why);return commit(B.ops,'ยกเลิกแล้ว')}})}
+
+/* ---------- พิมพ์ใบเบิก (ตามแบบ รพ.สต.: 23 แถวต่อหน้า) ---------- */
+function thDateLine(s){if(!s)return 'วันที่ .........  เดือน ......................................... พ.ศ. ..........';const p=s.split('-').map(Number);return `วันที่ <b>${p[2]}</b>  เดือน <b>${TH_MF[p[1]-1]}</b>  พ.ศ. <b>${p[0]+543}</b>`}
+function reqPaper(r){const S=M.set;const items=r.items||[];const per=23;const pages=Math.max(1,Math.ceil(items.length/per));let out='';
+  const sg=(role,n,p)=>`<div>${role} ...........................................................<br>&nbsp;&nbsp;&nbsp;( ${esc(n||'...........................................')} )<br>ตำแหน่ง ${esc(p||'')}<br>วันที่ ...../.................../.............</div>`;
+  for(let pg=0;pg<pages;pg++){const part=items.slice(pg*per,(pg+1)*per);
+    const rows=part.map((i,k)=>{const d=M.drug[i.drug_id]||{};const lots=(i.alloc||[]).filter(a=>num(a.qty)>0).map(a=>(a.lot_no===PEND?'':esc(a.lot_no))+(a.exp?' ('+thd(a.exp)+')':'')+((i.alloc||[]).length>1?' ×'+fmt(a.qty):'')).filter(Boolean).join(', ');
+      return `<tr><td class="c">${pg*per+k+1}</td><td>${esc(d.name||i.drug_id)}</td><td class="c">${esc(d.unit||'')}</td><td class="r">${fmt(i.qty)}</td><td class="r">${i.approved!=null&&i.approved!==''?fmt(i.approved):''}</td><td style="font-size:10.5px">${[esc(i.note||''),lots].filter(Boolean).join(' · ')}</td></tr>`}).join('');
+    out+=`<div class="pb"><div style="display:flex;justify-content:space-between;font-size:12px"><span>${r.status==='DRAFT'?'(ร่าง)':''}</span><span>เลขที่ ${esc(r.req_no)}${pages>1?` · หน้า ${pg+1}/${pages}`:''}</span></div>
+     <h2>ใบเบิกยาและเวชภัณฑ์จากคลังเวชภัณฑ์</h2><div style="text-align:center;font-weight:700">${esc(S.org_name||'')}</div><div style="text-align:center;margin:4px 0 10px">${thDateLine(r.date)}</div>
+     <table><thead><tr><th style="width:8%">ลำดับที่</th><th>รายการยา</th><th style="width:11%">หน่วยนับ</th><th style="width:12%">จำนวนขอเบิก</th><th style="width:11%">จำนวนจ่าย</th><th style="width:22%">หมายเหตุ</th></tr></thead>
+     <tbody>${rows}${'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(per-part.length)}</tbody></table>
+     ${pg===pages-1?`${r.note?`<div style="margin-top:6px;font-size:13px">หมายเหตุ: ${esc(r.note)}</div>`:''}<div class="sig">${sg('อนุมัติ',S.sign_appr_n,S.sign_appr_p)}${sg('ผู้เบิก',r.requester||S.sign_req_n,r.requester&&r.requester!==S.sign_req_n?'':S.sign_req_p)}${sg('ผู้จ่าย',S.sign_pay_n,S.sign_pay_p)}${sg('ผู้รับ',S.sign_rcv_n,S.sign_rcv_p)}</div>`:''}</div>`}
+  return out}
+function rqView(id){const r=DB.Reqs.find(x=>x.id===id);if(!r)return;openModal({title:'ใบเบิก '+esc(r.req_no)+' '+bd(RQS[r.status]),size:'m',noOk:true,body:`<div class="paperwrap"><div class="paper port">${reqPaper(r)}</div></div>`,
+  extraFoot:`<button class="btn" onclick="printHTML(reqPaper(DB.Reqs.find(x=>x.id==='${id}')),false)">${ic('printer')} พิมพ์</button>`})}
+
 
 /* =========================================================
    รายชื่อยา / ตั้งค่า
@@ -685,11 +781,11 @@ function dfScan(){if($('#qr')){Scan.stop();$('#qr').remove();return}$('#mBody').
   Scan.start(t=>{const p=parseGS1(t);const code=p.gtin||p.raw;const e=$('#df_barcode');const arr=e.value.split(/[,\s]+/).filter(Boolean);if(!arr.some(x=>bkey(x)===bkey(code)))arr.push(code);e.value=arr.join(',');toast('เพิ่มบาร์โค้ด '+code);Scan.stop();const q=$('#qr');q&&q.remove()})}
 function setDoc(){const s=M.set;const f=(k,lb)=>`<div><label class="l">${lb}</label><input class="inp" id="sd_${k}" value="${esc(s[k]||'')}"></div>`;
   const pair=(k,lb)=>`<div class="card" style="padding:12px"><b style="font-size:13.5px">${lb}</b><div class="grid gap-2" style="margin-top:8px">${f(k+'_n','ชื่อ-สกุล')}${f(k+'_p','ตำแหน่ง')}</div></div>`;
-  return `<div class="card"><div class="sec">หัวเอกสาร (Stock Card รบ 301 / ใบเบิก)</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${f('gov_name','ส่วนราชการ')}${f('org_name','หน่วยงาน')}${f('cost_center','ศูนย์ต้นทุน')}<div><label class="l">วันเริ่มใช้ใบเบิกวันศุกร์ในระบบ</label><input class="inp" type="date" id="sd_issue_start" value="${esc(s.issue_start||'')}"><div class="sub2">ใบเบิกแม่ข่ายตั้งแต่เดือนนี้ไป นำเข้าเฉพาะยอดรับ</div></div></div>
+  return `<div class="card"><div class="sec">หัวเอกสาร (Stock Card รบ 301 / ใบเบิก)</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${f('gov_name','ส่วนราชการ')}${f('org_name','หน่วยงาน')}${f('cost_center','ศูนย์ต้นทุน')}${f('sub_name','ชื่อคลังย่อย (จ่ายให้)')}<div><label class="l">วันเริ่มใช้ใบเบิกวันศุกร์ในระบบ</label><input class="inp" type="date" id="sd_issue_start" value="${esc(s.issue_start||'')}"><div class="sub2">ใบเบิกแม่ข่ายตั้งแต่เดือนนี้ไป นำเข้าเฉพาะยอดรับ</div></div></div>
    <div class="sec" style="margin-top:18px">ขนาดสติ๊กเกอร์ (เครื่องพิมพ์ฉลาก)</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:420px">${f('label_w','กว้าง (มม.)')}${f('label_h','สูง (มม.)')}</div>
    <div class="sec" style="margin-top:18px">ผู้ลงนามในใบเบิก</div><div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${pair('sign_appr','ผู้อนุมัติ')}${pair('sign_req','ผู้เบิก')}${pair('sign_pay','ผู้จ่าย')}${pair('sign_rcv','ผู้รับ')}</div>
    <button class="btn" style="margin-top:14px" onclick="saveDoc()">${ic('save')} บันทึก</button></div>`}
-function saveDoc(){const keys=['gov_name','org_name','cost_center','issue_start','label_w','label_h',...['sign_appr','sign_req','sign_pay','sign_rcv'].flatMap(k=>[k+'_n',k+'_p'])];
+function saveDoc(){const keys=['gov_name','org_name','cost_center','sub_name','issue_start','label_w','label_h',...['sign_appr','sign_req','sign_pay','sign_rcv'].flatMap(k=>[k+'_n',k+'_p'])];
   commit(keys.filter(k=>$('#sd_'+k).value.trim()!==(M.set[k]||'')).map(k=>setOp(k,$('#sd_'+k).value.trim())),'บันทึกแล้ว')}
 function setConn(){return `<div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
   <div class="card"><div class="sec">${ic('plug',16)} การเชื่อมต่อ Google Sheets ${isDemo()?'<span class="bd bd-b">โหมดทดลอง</span>':'<span class="bd bd-g">เชื่อมต่อแล้ว</span>'}</div>
